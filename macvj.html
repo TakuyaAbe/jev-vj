@@ -1,58 +1,80 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MacVJ</title>
 </head>
 <body>
-  <canvas id="program" width="1600" height="900" aria-label="MacVJ 映像"></canvas>
-  <section id="deck" aria-label="ライブ操作">
+  <canvas id="program" width="1600" height="900" aria-label="MacVJ Program"></canvas>
+  <div id="loading" role="status">
+    <strong>MacVJ</strong><span id="loadText">Preparing</span>
+    <div class="transport"><i id="loadBar"></i></div>
+  </div>
+  <section id="deck" aria-label="Live controls">
     <header>
       <strong><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff735d" d="M18 1c5 0 6 5 5 10 5-5 11-2 11 3 0 4-4 6-8 6 6 3 5 10 1 12-4 2-8-2-9-7-1 5-5 9-9 7-4-2-5-9 1-12-4 0-8-2-8-6 0-5 6-8 11-3-1-5 0-10 5-10Z"/><path fill="#2b2239" d="M15 13L24 18L15 23Z"/></svg>MacVJ</strong>
-      <span id="now"></span>
-      <button id="tap" title="タップテンポ P"><kbd>P</kbd> <span id="tempo">128</span> BPM</button>
-      <button id="auto" hidden><kbd>O</kbd> 自動</button>
-      <button id="pause"><kbd>␣</kbd> <span id="hold">一時停止</span></button>
-      <button id="full" title="全画面 F"><kbd>F</kbd> 全画面</button>
-      <button id="hide">隠す <kbd>H</kbd></button>
+      <div id="readout">
+        <span id="now"></span>
+        <span id="next" hidden></span>
+      </div>
+      <button id="returnSet" title="Return to the saved position in After Hours" hidden><kbd>⇧␣</kbd> Resume <span id="bookmark"></span></button>
+      <button id="pace" title="Phrase speed · Auto, 1×, 2×, ½×"><kbd>⇧P</kbd> <span id="rate">Flow 1×</span></button>
+      <button id="tap" title="Tap tempo P"><kbd>P</kbd> <span id="tempo">128</span> BPM</button>
+      <button id="auto" hidden><kbd>O</kbd> Auto</button>
+      <button id="pause"><kbd>␣</kbd> <span id="hold">Pause</span></button>
+      <button id="full" title="Full Screen F"><kbd>F</kbd> Full Screen</button>
+      <button id="hide">Hide <kbd>H</kbd></button>
     </header>
-    <div class="transport"><i id="playhead"></i></div>
-    <nav id="banks" aria-label="ソフト切り替え"></nav>
-    <div id="cues" aria-label="ファイル"></div>
-    <div id="camera" aria-label="Lightroom 撮影" hidden>
-      <button id="imageOpen">写真を開く</button>
-      <input id="photoFile" type="file" accept="image/*" hidden>
-      <select id="lens" aria-label="カメラ"><option value="">既定のカメラ</option></select>
-      <button id="webcam"><kbd>[</kbd> <span id="cameraAction">カメラ開始</span></button>
-      <button id="shutter" title="加工前の写真をJPEGで保存し、現像画面に固定"><kbd>]</kbd> 撮影・保存</button>
-      <button id="resumeLive">ライブに戻る</button>
-      <button id="movie" title="加工前の映像を音声なしで録画"><kbd>\</kbd> <span id="rec">録画</span></button>
-      <button id="resetPhoto">作例に戻す</button>
+    <div class="transport" id="progress"><i id="playhead"></i></div>
+    <nav id="banks" aria-label="Apps"></nav>
+    <div id="cues" aria-label="Files"></div>
+    <div id="editions" aria-label="After Hours">
+      <button id="hour" title="Play all 120 works · 60 minutes at 128 BPM"><kbd>⇧↵</kbd> After Hours</button>
+      <span id="editionLabel"></span>
     </div>
-    <div class="rack" id="tools" aria-label="ツール"></div>
+    <div id="camera" aria-label="Tether" hidden>
+      <div class="cameraInfo"><span id="cameraState" role="status">Sample</span>
+        <button id="cameraSettings" hidden>Camera Settings…</button></div>
+      <button id="imageOpen">Open Photo</button>
+      <input id="photoFile" type="file" accept="image/*" hidden>
+      <select id="lens" aria-label="Camera"><option value="">Default Camera</option></select>
+      <button id="webcam"><kbd>[</kbd> <span id="cameraAction">Start Camera</span></button>
+      <button id="shutter" title="Save original JPEG and hold in Develop"><kbd>]</kbd> Capture</button>
+      <button id="resumeLive">Go Live</button>
+      <button id="movie" title="Record ungraded video without audio"><kbd>\</kbd> <span id="rec">Record</span></button>
+      <button id="resetPhoto">Sample</button>
+    </div>
+    <div class="rack" id="tools" aria-label="Tools"></div>
     <div class="rack" id="fx"></div>
-    <div class="rack" id="plates" aria-label="リソグラフ分版" hidden></div>
+    <div class="rack" id="plates" aria-label="Ink plates" hidden></div>
     <footer>
-      <button id="listen"><kbd>L</kbd> 音源</button>
-      <span id="status">音源なし</span>
-      <div id="meter" title="低音・中音・高音"><i></i><i></i><i></i></div>
-      <button id="mute"><kbd>M</kbd> 消音</button>
-      <button id="stop">停止</button>
+      <button id="listen"><kbd>L</kbd> Audio</button>
+      <span id="status">No input</span>
+      <span id="sync" title="Tempo tracking" hidden></span>
+      <div id="meter" title="Bass · Mids · Highs"><i></i><i></i><i></i></div>
+      <button id="mute"><kbd>M</kbd> Mute</button>
+      <button id="stop">Stop</button>
       <span class="spacer"></span>
       <button id="out"><kbd>V</kbd> <span id="outputName"></span></button>
     </footer>
     <div id="sources" hidden>
-      <button id="demo">デモ 128 BPM</button>
-      <button id="open">音声ファイル</button>
+      <button id="demo">Demo 128 BPM</button>
+      <button id="open">Audio File</button>
+      <button id="tabAudio" hidden title="Choose a playing tab and enable Share tab audio">Tab Audio</button>
       <input id="file" type="file" accept="audio/*" hidden>
-      <select id="device" aria-label="外部入力デバイス"><option value="">既定の入力</option></select>
-      <button id="start">外部入力を開始</button>
-      <button id="refresh" title="機器を再取得">更新</button>
+      <select id="device" aria-label="Input Device"><option value="">Default Input</option></select>
+      <button id="start">Start Input</button>
+      <button id="refresh" title="Reload devices">Refresh</button>
+    </div>
+    <div id="scrub" hidden>
+      <span id="atTime">0:00</span>
+      <input id="seek" type="range" min="0" max="1" step="0.1" value="0" aria-label="Audio position">
+      <span id="endTime"></span>
     </div>
     <div id="message" role="status" hidden></div>
   </section>
-  <button id="reveal" hidden>操作 <kbd>H</kbd></button>
+  <button id="reveal" hidden>Controls <kbd>H</kbd></button>
   <script type="module" src="/src/macvj/main.ts"></script>
 </body>
 </html>

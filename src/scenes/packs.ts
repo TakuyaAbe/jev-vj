@@ -19,8 +19,14 @@ const studioFiles=[
   'ff_glass','ff_ufo','ff_cat','ff_melt','ff_sea',
   'lr_silver','lr_sakura','lr_red','lr_leak','lr_negative',
 ];
-const pizzaFiles=['finder','ps','ai','id','figma','ae','blender','riso','meet','type','ff','lr'].map(id=>'club_'+id);
+const apps=['finder','ps','ai','id','figma','ae','blender','riso','meet','type','ff','lr'];
+const pizzaFiles=apps.map(id=>'club_'+id);
+const hinaFiles=apps.map(id=>'tiers_'+id);
+const lampFiles=apps.map(id=>'lamps_'+id);
 export const PACKS = new Map<string, string[]>([
+  ['festival',['festival',...hinaFiles,...lampFiles]],
+  ['hinaFiles',hinaFiles],
+  ['lampFiles',lampFiles],
   ['club',['club',...studioFiles,...pizzaFiles]],
   ['studioFiles',studioFiles],
   ['pizzaFiles',pizzaFiles],

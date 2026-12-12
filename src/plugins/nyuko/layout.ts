@@ -126,7 +126,7 @@ function overset(c: C, b: number, a: RenderInput) {
     rect(c,820-r*.7,651,1.4*r,6,'#fff'); rect(c,817,654-r*.7,6,1.4*r,'#fff');
     const px=806+8*Math.sin(b*1.6),py=657+(cy-657)*step(b,0,2);
     rect(c,px-181,py-21,164,38,'#222327');
-    type(c,'字送り    '+(track>0?'+':'')+track,px-99,py,20,'#fff');
+    type(c,'Tracking     '+(track>0?'+':'')+track,px-99,py,14,'#fff',grotesk,500);
     cursor(c,px,py,frac(b)>.6);
   }
 }
@@ -370,7 +370,7 @@ export function preflightErrors(b: number) {
   return b >= 12 ? 0 : 1 + Math.round(376 * Math.min(1,b/10)**3);
 }
 
-const warnings = ['リンク切れ', 'フォントが見つかりません', 'オーバーセットテキスト', '画像の解像度が不足しています'];
+const warnings = ['Missing link', 'Missing font', 'Overset text', 'Image resolution below 300 ppi'];
 function preflight(c: C, b: number, a: RenderInput) {
   const bad = preflightErrors(b), t = Math.min(10,b);
   const mint = '#1aff8d';
@@ -409,7 +409,7 @@ function preflight(c: C, b: number, a: RenderInput) {
     if (j%3 === 0) {
       const xx = x < 624 ? x+22 : x - 304;
       rect(c, xx,y-18,282,36,'#242324');
-      type(c,warnings[j%4]!,xx+141,y,18,paper);
+      type(c,warnings[j%4]!,xx+141,y,14,paper,grotesk,500);
     }
   }
   // Cascade reports until they obscure the file. Then freeze every pixel.
@@ -421,11 +421,15 @@ function preflight(c: C, b: number, a: RenderInput) {
     box(c,x,y,536,260,'#161515',2);
     rect(c,x+1,y+1,534,43,'#252527');
     ring(c,x+24,y+22,8,'#ff6759');
-    type(c,'プリフライト',x+265,y+22,19,'#eee');
-    type(c, bad + ' 件のエラー',x+266,y+111,53,'#ff7069');
-    type(c,'ひなまつり_最終_修正_最終2_入稿用.indd',x+263,y+168,20,'#e9e9e9');
-    rect(c,x+316,y+202,193,40,'#366af4');
-    type(c,'すべて修正',x+414,y+222,19,'white');
+    type(c,'Preflight',x+265,y+22,14,'#eee',grotesk,500);
+    type(c,bad+(bad===1?' error':' errors'),x+266,y+100,39,'#ff7069',grotesk,650);
+    type(c,'ひなまつり_最終_修正_最終2_入稿用.indd',x+263,y+146,14,'#e9e9e9',gothic,400);
+    type(c,'Profile    [Basic] (working)      •      All Pages',x+262,y+170,12,'#bdbdbf',grotesk,400);
+    rect(c,x+15,y+193,506,1,'#232324');
+    box(c,x+206,y+207,124,31,'#8a8a8d');
+    type(c,'View Report',x+268,y+223,13,'white',grotesk,500);
+    rect(c,x+343,y+207,149,31,'#276ce2');
+    type(c,'Fix All',x+418,y+223,13,'white',grotesk,550);
   }
   const px = 1042 - copies*30, py = 636 - copies*23;
   cursor(c, px + 122*(1-step(t,8,10)), py + 58*(1-step(t,8,10)), t === 10);

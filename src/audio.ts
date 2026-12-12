@@ -22,6 +22,7 @@ export class AudioEngine {
   private source: AudioNode | null = null;
   private bufferSource: AudioBufferSourceNode | null = null;
   private buffer: AudioBuffer | null = null;
+  private player: HTMLAudioElement | null = null;
   private stream: MediaStream | null = null;
   private readonly freq: Float32Array<ArrayBuffer>;
   private readonly wave: Float32Array<ArrayBuffer>;
@@ -78,6 +79,7 @@ export class AudioEngine {
 
   /** seconds since the buffer started (buffer sources only) */
   position(): number {
+    if (this.player) return this.player.currentTime;
     if (!this.bufferSource) return 0;
     return this.ctx.currentTime - this.startedAt;
   }
@@ -113,6 +115,10 @@ export class AudioEngine {
 
   /** Jump within the current buffer (file / demo sources). */
   async seek(sec: number): Promise<void> {
+    if (this.player) {
+      this.player.currentTime = Math.max(0, Math.min(sec, this.duration));
+      return;
+    }
     if (!this.buffer || !this.kind || isLive(this.kind)) return;
     await this.playBuffer(this.buffer, this.kind, sec);
   }
@@ -122,6 +128,41 @@ export class AudioEngine {
     if (signal?.aborted) return;
     const buffer = await this.ctx.decodeAudioData(data);
     await this.playBuffer(buffer, 'file', 0, signal);
+  }
+
+  // Long DJ sets would require over 1 GB as a decoded stereo buffer.
+  // Decode progressively and still route playback through the same FFT.
+  async streamFile(file: File, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return;
+    this.stop();
+    const player = new Audio();
+    const src = this.ctx.createMediaElementSource(player);
+    src.connect(this.analyser);
+    this.player = player;
+    this.source = src;
+    this.kind = 'file';
+    this.duration = 0;
+    this.outGain.gain.value = this._muted ? 0 : 1;
+    player.onloadedmetadata = () => {
+      if (this.player === player && Number.isFinite(player.duration)) this.duration = player.duration;
+    };
+    const finished = () => {
+      if (this.player !== player) return;
+      this.stop();
+      this.onEnded?.();
+    };
+    player.onended = finished;
+    player.src = URL.createObjectURL(file);
+    try {
+      await player.play();
+      if (this.player !== player) return;
+      if (signal?.aborted) { this.stop(); return; }
+      player.onerror = finished;
+      this.startTick();
+    } catch (error) {
+      if (this.player === player) this.stop();
+      throw error;
+    }
   }
 
   async startMic(deviceId?: string, signal?: AbortSignal): Promise<void> {
@@ -149,13 +190,22 @@ export class AudioEngine {
    * audio" on macOS when the whole screen is chosen). The video track is
    * dropped immediately; only the audio is analysed and never monitored.
    */
-  async startSystemAudio(): Promise<void> {
-    await this.resume();
-    const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: true,
+  async startSystemAudio(signal?:AbortSignal,preferTab=false): Promise<void> {
+    // Ask for the tab and resume in the same user gesture. Only attach
+    // audio after both complete, and release a late stream after Stop.
+    const capture=navigator.mediaDevices.getDisplayMedia({
+      video: preferTab ? {displaySurface:'browser'} : true,
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
     });
-    stream.getVideoTracks().forEach((t) => t.stop());
+    const [stream]=await Promise.all([capture,this.resume()]).catch((error:unknown)=>{
+      void capture.then(s=>s.getTracks().forEach(t=>t.stop()),()=>{});
+      throw error;
+    });
+    stream.getVideoTracks().forEach(t=>t.stop());
+    if(signal?.aborted){
+      stream.getTracks().forEach(t=>t.stop());
+      return;
+    }
     const audioTracks = stream.getAudioTracks();
     if (audioTracks.length === 0) {
       stream.getTracks().forEach((t) => t.stop());
@@ -196,6 +246,15 @@ export class AudioEngine {
       } catch {
         /* already stopped */
       }
+    }
+    if (this.player) {
+      const player = this.player;
+      this.player = null;
+      player.onended = player.onloadedmetadata = player.onerror = null;
+      player.pause();
+      URL.revokeObjectURL(player.src);
+      player.removeAttribute('src');
+      player.load();
     }
     this.source?.disconnect();
     this.stream?.getTracks().forEach((t) => t.stop());

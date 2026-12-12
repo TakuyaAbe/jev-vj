@@ -1,5 +1,6 @@
 import type { RenderInput } from '../../types';
 import { applyArtwork } from './artwork';
+import {extraDrums,primeSorts} from './after-drums';
 import { box, dot, ellipse, fill, gothic, grotesk, label, line, mincho, points, ramp, TAU, type, type C } from './print-tools';
 
 export const risoFiles = [
@@ -377,7 +378,122 @@ const menu:Plate=(c,k,b,a,col)=>{
   c.restore();
 };
 
-const designs=[peach,mochi,interference,zine,club,menu];
+// A coarse second screen through the fluorescent ink. The dots taper to
+// pinpricks on one side and coalesce on the other, like a worn master.
+const gradedScreens:HTMLCanvasElement[]=[];
+function dots(k:number,col:string){
+  if(gradedScreens[k])return gradedScreens[k]!;
+  const g=surface(1200,1200);
+  g.fillStyle=col;
+  const step=9.5,theta=k?-.36:.18;
+  for(let row=-90;row<=90;row++){
+    g.beginPath();
+    for(let j=-90;j<=90;j++){
+      const x=step*(j*cos(theta)-row*sin(theta)),y=step*(j*sin(theta)+row*cos(theta));
+      if(Math.abs(x)>608||Math.abs(y)>608)continue;
+      const w=.55+.43*cos(x*.0074+.72*sin(y*.0042))+.087*(hash(row*180+j)-.5);
+      const r=step*w*.614;
+      if(r<.38)continue;
+      g.moveTo(600+x+r,600+y);g.arc(600+x,600+y,r,0,TAU);
+    }
+    g.fill();
+  }
+  return gradedScreens[k]=g.canvas;
+}
+
+// Two pleated fans open into a single rosette. Each blade is bounded by the
+// same pair of moving curves as its neighbour, even as the fold changes sign.
+const folding:Plate=(c,k,b,a,col)=>{
+  const t=b*PI/8,s=k?-1:1,q=.54*a.bass+.28*a.beatPulse+.18*pulse(b);
+  const open=ramp(b,1.4,7.4)-ramp(b,10.8,15.7);
+  const spread=1.15+.36*sin(2*t)+open*1.71+.07*q;
+  c.save();c.translate(800-s*(361-327*open),450+111*s*sin(2*t));
+  c.rotate(s*1.09*(1-open)+.34*sin(3*t)+open*2*t+(k?PI:0));
+  const n=24;
+  function vertex(j:number,r:number){
+    const a0=(2*j/n-1)*spread;
+    const wave=sin(j*.67+t*3+s*.51),kink=j%2?1:-1;
+    const d=r*(1+.105*wave+.025*kink);
+    const phi=a0+.16*sin(r*.008-t*3+.28*j);
+    return [d*sin(phi),-d*cos(phi)] as const;
+  }
+  const outer=443+17*q-46*open;
+  const radius=61+18*sin(3*t);
+  for(let j=0;j<n;j++){
+    c.save();
+    c.beginPath();
+    const arc=44;
+    for(let v=0;v<=arc;v++)c.lineTo(...vertex(j,radius+(outer-radius)*v/arc));
+    for(let v=arc;v>=0;v--)c.lineTo(...vertex(j+1,radius+(outer-radius)*v/arc));
+    c.closePath();c.clip();
+    if(j%2===k)box(c,-570,-570,1140,1140,col);
+    else{
+      c.rotate(j*.13+s*t);
+      c.drawImage(dots(k,col),-600,-600);
+    }
+    c.restore();
+    c.beginPath();c.moveTo(0,0);
+    for(let v=0;v<=arc;v++)c.lineTo(...vertex(j,radius+(outer-radius)*v/arc));
+    c.lineWidth=j%2?1.7:4.4;c.strokeStyle=col;c.stroke();
+  }
+  c.globalCompositeOperation='destination-out';
+  const sun=126+58*open+37*sin(t*2);
+  dot(c,0,-241+128*open,sun,col);
+  c.globalCompositeOperation='source-over';
+  dot(c,0,-241+128*open,sun*.63,col);
+  dot(c,0,0,27,col);c.globalCompositeOperation='destination-out';dot(c,0,0,11,col);
+  c.restore();
+};
+
+// The unprinted cores flare as a pair of hanging lights cross. Rib spacing is
+// projected from meridians rather than a uniform rectangular hatch.
+const lightRings:Plate=(c,k,b,a,col)=>{
+  const t=PI*b/8,s=k?-1:1,q=.4*a.beatPulse+.43*a.bass+.17*pulse(b);
+  const merge=ramp(b,1,7)-ramp(b,10,15);
+  const shift=373*cos(t)+s*15*sin(4*t);
+  c.save();c.translate(800+shift*s,447+112*sin(t*2)*s);
+  c.rotate(s*.24*sin(t*2)+.07*cos(t*3));
+  c.scale(1+.32*merge+.08*q,1-.12*merge);
+  const r=266+32*q+22*sin(t*3+s),high=298+17*sin(t*3+s);
+  for(let j=-1;j<=1;j+=2){
+    box(c,-12,j<0?-858:high,24,843,col);
+    ellipse(c,0,j*high,148,33,col);
+    box(c,-134,j*high-28,268,56,col);
+    for(let h=0;h<3;h++)box(c,-145,j*(high+39+h*8),290,3,col);
+  }
+  c.save();c.beginPath();c.ellipse(0,0,r,high+29,0,0,TAU);c.clip();
+  c.save();c.rotate(s*t);c.drawImage(dots(k,col),-600,-600);c.restore();
+  const slices=24;
+  const edge=(j:number,h:number)=>{
+    const angle=PI*(j/slices-.5);
+    const radius=r*sqrt(Math.max(0,1-(h/(high+29))**2));
+    return radius*sin(angle+cos(angle)*(.41*sin(4*t+h*.013+s)+.17*sin(2*t)));
+  };
+  for(let j=0;j<slices;j++){
+    c.beginPath();
+    for(let y=-336;y<=336;y+=6)c.lineTo(edge(j,y),y);
+    for(let y=336;y>=-336;y-=6)c.lineTo(edge(j+1,y),y);
+    c.closePath();
+    if(j%2===k){c.fillStyle=col;c.fill()}
+    else{c.strokeStyle=col;c.lineWidth=1.45;c.stroke()}
+  }
+  c.globalCompositeOperation='destination-out';
+  const x=s*57*sin(2*t),y=59*cos(2*t+s*.4);
+  const radius=89+117*merge+33*q;
+  dot(c,x,y,radius,col);
+  for(let n=0;n<17;n++){
+    c.beginPath();c.arc(x,y,radius+5+n*(7+q),0,TAU);
+    c.lineWidth=1.5+2.8*(1-n/17);c.strokeStyle=col;c.stroke();
+  }
+  c.globalCompositeOperation='source-over';
+  for(let n=0;n<6;n++){
+    c.beginPath();c.arc(x,y,radius-8-10*n,0,TAU);
+    c.lineWidth=2.4;c.strokeStyle=col;c.stroke();
+  }
+  c.restore();c.restore();
+};
+
+const designs=[peach,mochi,interference,zine,club,menu,folding,lightRings,...extraDrums];
 let plate:C|undefined;
 let masks:CanvasPattern[]|undefined;
 function marks(c:C,col:string){
@@ -394,7 +510,8 @@ export function drawRisoFile(c:C,i:number,b:number,a:RenderInput,pass=0):void {
   const g=plate??=surface(W,H);
   masks??=[screen(g,0),screen(g,1),screen(c,2)];
   c.save(); box(c,0,0,W,H,'#fff9e9');
-  const feed=ramp(b,0,1.3), drift=ramp(b,11,13)-ramp(b,14,16);
+  if(i===12&&b===0)primeSorts();
+  const f=b%16,feed=ramp(b,0,1.3), drift=ramp(f,11,13)-ramp(f,14,16);
   const slip=pass===4?1:pass===0?.31*drift+.07*pulse(b)+.037*a.bass:0;
   const dy=pass===0?H*(1-feed)**3:0;
   for(let k=0;k<2;k++){

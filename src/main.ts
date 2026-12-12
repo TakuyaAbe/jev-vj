@@ -348,7 +348,7 @@ const cbs: UiCallbacks = {
   },
   selectScene(id) {
     // Cue even a rapid re-strike from the beginning.
-    SCENES.find(sc => sc.id === id && ['nyuko','macvj','files','club','studioFiles','pizzaFiles'].includes(sc.group))?.reset?.();
+    SCENES.find(sc => sc.id === id && ['nyuko','macvj','files','club','festival','hinaFiles','lampFiles','studioFiles','pizzaFiles'].includes(sc.group))?.reset?.();
     director.manualSelect(id, lastBeat.bar);
   },
   setSceneEnabled(id, on) {
@@ -466,7 +466,7 @@ const setName = new URLSearchParams(location.search).get('set') ?? '';
 const preview = PACKS.get(setName);
 const ui = new Ui(cbs, !!preview);
 // Let the 32-bar piece finish. Only this preview starts in manual mode.
-if (['nyuko','macvj','files','club','studioFiles','pizzaFiles','printFiles','screenFiles'].includes(setName)) {
+if (['nyuko','macvj','files','club','festival','hinaFiles','lampFiles','studioFiles','pizzaFiles','printFiles','screenFiles'].includes(setName)) {
   director.state.paused = true;
   ui.setJevPaused(true);
 }

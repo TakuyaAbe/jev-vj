@@ -32,6 +32,8 @@ void main() {
 }
 `;
 
+export { vert as seaVertex };
+
 const frag = /* glsl */ `
 uniform vec3 uColA, uColB, uColC, uColBg;
 uniform float uIntensity, uBeatPulse, uRing, uSwellAmp;

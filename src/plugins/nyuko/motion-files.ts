@@ -18,14 +18,18 @@ export const motionFiles=[
   ['ロトの渡り鳥','手描きの鳥を切り抜くと、線画の群れがツールごと持ち去る。'],
 ] as const;
 const sources=[
-  ['夜汽車.psd','位置','不透明度','粒子量','花冷えの夜.ai','遠景.ai','朱色 平面','雨'],
-  ['折紙_連番','時間','開き','回転','扇骨.ai','地紙.ai','朱 平面','紙の繊維'],
-  ['春.psd','マスク','拡大率','パス','版画.ai','波線.ai','紺 平面','見当'],
-  ['録音 L','帯域','振幅','回転','周波数','録音 R','黒 平面','発光'],
-  ['鳥_連番','ブラシ','フェザー','境界線','鳥の群れ','手書き.ai','白 平面','ストローク'],
+  ['夜汽車.psd','Position','Opacity','Particles','花冷えの夜.ai','遠景.ai','Red Solid','雨'],
+  ['折紙_連番','Time Remap','Amount','Rotation','扇骨.ai','地紙.ai','Red Solid','紙の繊維'],
+  ['春.psd','Mask','Scale','Path','版画.ai','波線.ai','Blue Solid','見当'],
+  ['録音 L','Frequency','Amplitude','Rotation','Spectrum','録音 R','Black Solid','Glow'],
+  ['鳥_連番','Brush','Feather','Edge','鳥の群れ','手書き.ai','White Solid','Stroke'],
 ];
 const files:Composition[]=motionFiles.map(([name],i)=>({name,tracks:sources[i]!,swatch:[red,'#ffc648','#3030dd',aqua,'#edff29'][i]!}));
-files.push({name:'OKACHI_ID_03',tracks:['菱餅ピザ','回転','伸び','位置','桜餅.psd','菱餅.psd','局ロゴ.ai','集中線'],swatch:'#ffdb35'});
+files.push({name:'OKACHI_ID_03',tracks:['菱餅ピザ','Rotation','Stretch','Position','桜餅.psd','菱餅.psd','局ロゴ.ai','集中線'],swatch:'#ffdb35'});
+files.push(
+  {name:'組み上がる雛段',tracks:['活字_連番','Position','Scale','Rotation','緋毛氈.ai','Paper','Ink','Shadow'],swatch:'#f83920'},
+  {name:'点灯リレー',tracks:['灯り.ai','Lightness','Intensity','Depth','Glass','Spot Light','Camera 1','Glow'],swatch:'#ff7185'}
+);
 function line(c:C,x:number,y:number,u:number,v:number,col:string,w=1) {
   c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.strokeStyle=col;c.lineWidth=w;c.stroke();
 }
@@ -181,34 +185,42 @@ function matte(c:C,b:number,a:RenderInput) {
 }
 
 function spectrum(c:C,b:number,a:RenderInput) {
-  box(c,0,0,928,522,'#001918');
-  const colors=['#09a590','#53ffe1','#f6fc6c'];
+  box(c,0,0,928,522,'#02191d');
+  const colors=['#27cdb3','#63ffe1','#fbff77'];
   for(let k=0;k<30;k++){
     line(c,32*k,0,32*k,522,'#143432');line(c,0,32*k,928,32*k,'#143432');
   }
-  const expand=step(b,3.5,9)-step(b,12,16);
-  c.save();c.translate(464,261);c.rotate(b*.31);
-  const wave=Math.min(1,.17+a.energy);
-  for(let j=0;j<8;j++){
+  const expand=step(b,3.5,9)-step(b,12,16),phase=b*tau/16;
+  const breath=11*Math.exp(-6*(b%1))+31*a.bass+19*a.sub;
+  c.save();c.translate(464,261);c.rotate(phase);c.lineJoin='round';
+  // The five lobes open on the kick. The faster ripples follow the live
+  // waveform while the upper bins pull apart the outer rings.
+  for(let j=0;j<10;j++){
+    const f=j/9;
     c.beginPath();
     for(let k=0;k<=256;k++){
       const theta=k*tau/256;
-      const bass=(a.spectrum[k%256]??0)/255;
+      const bin=(a.spectrum[k%256]??0)/255;
       const h=(a.wave[k%256*4]??0);
-      const r=48+j*(18+23*expand)+(16+44*wave)*cos(theta*5+.44*b+j*.14)+17*sin(13*theta-b)+bass*(26+12*j)+34*h;
-      const x=r*cos(theta),y=r*sin(theta);
-      if(!j)c.moveTo(0,0);
-      c.lineTo(x,y);
+      const petal=cos(theta*5+phase+j*(.085+.13*expand));
+      const r=51+j*(15+28*expand)+breath
+        +(18+27*f+breath*.65)*petal+(6+21*a.high)*sin(13*theta-3*phase+j*.12)
+        +bin*(14+69*f)+26*h;
+      c.lineTo(r*cos(theta),r*sin(theta));
     }
-    c.closePath();c.strokeStyle=j?colors[j%3]!:'#a2fa4f38';c.lineWidth=j?1.8:1;c.stroke();
+    c.closePath();c.strokeStyle=colors[j%3]!;
+    const weight=2.6+1.4*expand+2.5*a.mid+(j%3===2?1.4:0);
+    c.globalAlpha=.14;c.lineWidth=weight*3;c.stroke();
+    c.globalAlpha=1;c.lineWidth=weight;c.stroke();
   }
   c.restore();
+  applyArtwork(c,0,0,928,522);
   for(let k=0;k<2;k++){
     c.save();c.translate(k?867:59,261);
     for(let j=0;j<50;j++){
       const col=j>41?red:j>32?'#fff23a':aqua;
       const amp=(a.spectrum[2+j*2]??0)/255;
-      const h=3+amp*81+Math.abs(21*sin(j*.22+b+k));
+      const h=3+amp*81+Math.abs(21*sin(j*.22+phase*3+k));
       box(c,-h*.5,191-8*j,h,5,col);
     }
     c.restore();
@@ -339,6 +351,102 @@ function station(c:C,b:number,a:RenderInput){
   for(let k=1;k<522;k+=4)box(c,0,k,928,1,'#18146420');
 }
 
+// Stacked typecases rise one sort at a time. With all five levels locked,
+// the enclosing block folds shut to print the final mark.
+const sorts=['内裏','三官女','五人囃子','左右大臣','仕丁三人衆'];
+function foundry(c:C,b:number,a:RenderInput) {
+  const ink='#171024',verm='#fc372a',ivory='#fff4cb';
+  box(c,0,0,928,522,ivory);
+  for(let j=0;j<30;j++)line(c,0,17*j,928,17*j,'#ac874d36');
+  for(let j=0;j<54;j++)line(c,17*j,0,17*j,522,'#ac874d36');
+  label(c,'活  字  雛',31,32,18,ink,700);label(c,'TYPE CASE   03 / 03',897,32,13,ink,650,'right');
+  const close=step(b,10,12.5)-step(b,14,15.8);
+  const lean=sin(PI*b/8)*.11;
+  c.save();c.translate(464,265);c.transform(1,lean,-lean*.8,1,0,0);
+  let n=0;
+  for(let row=4;row>=0;row--){
+    const phrase=sorts[row]!;
+    const width=323+row*119,y=row*88-178;
+    const stepW=(width-10)/phrase.length;
+    c.save();c.translate(0,y*(1-close));
+    const progress=step(b,(4-row)*1.02,1.5+(4-row)*1.02);
+    box(c,-width/2-10,34,(width+20)*(.48+.52*progress),13,ink);
+    box(c,-width/2-14,29,(width+28)*(.48+.52*progress),9,verm);
+    for(let k=0;k<phrase.length;k++,n++){
+      const t=step(b,.275*n,1.8+.275*n);
+      const x=(k-(phrase.length-1)/2)*stepW;
+      const h=71-13*Math.sin(t*PI)+4*a.beatPulse;
+      c.save();c.translate(x*(1-close)+(1-t)*(n%2?120:-120),-6-(1-t)*465-27*sin(t*PI));
+      c.rotate((1-t)*(k%2?.75:-.75)+close*PI);
+      const face=(row+k)%3===1?ink:verm;
+      box(c,-stepW*.48+6,-h*.5+5,stepW*.96,h,ink);
+      box(c,-stepW*.48,-h*.5,stepW*.96,h,face);
+      imprint(c,phrase[k]!,'900 113px '+(row%2?mincho:gothic),-stepW*.404,-h*.42,stepW*.808,h*.83,ivory);
+      c.restore();
+    }
+    c.restore();
+  }
+  c.restore();
+  if(close>.15){
+    const t=step(close,.15,.92);
+    c.save();c.translate(464,261);c.rotate((1-t)*1.3-.06);c.scale(.01+t,.01+t);
+    box(c,-249,-213,497,425,ink);box(c,-255,-222,498,425,verm);
+    c.lineWidth=3;c.strokeStyle=ivory;c.strokeRect(-240,-206,468,393);
+    imprint(c,'雛','900 415px '+mincho,-210,-184,410,351,ivory);
+    c.restore();
+  }
+  fibers(c);
+}
+
+// A sequence of lantern pairs disappears behind the virtual camera. A travelling
+// pulse ignites each line of the avenue before it reaches the viewer.
+function relay(c:C,b:number,a:RenderInput){
+  const t=b/8, turn=step(b,6,11)-step(b,12.5,16);
+  const bg=c.createLinearGradient(0,0,0,522);
+  bg.addColorStop(0,'#08091b');bg.addColorStop(.52,'#492054');bg.addColorStop(1,'#08091b');
+  c.fillStyle=bg;c.fillRect(0,0,928,522);
+  c.save();c.translate(464,261);c.rotate(turn*PI);
+  dot(c,0,0,77+18*a.bass,'#ea4668');
+  for(let j=0;j<20;j++){
+    const v=(j/19-.5)*970;
+    line(c,v*.18,0,v*1.4,585,'#ad469d55',1.6);
+  }
+  const rows=Array.from({length:14},(_,k)=>(k/14+t)%1).sort((a,b)=>a-b);
+  for(const d of rows){
+    const depth=.03+1.65*d**3;
+    const hue=d<.56?'#ff9575':'#ff4773';
+    const on=.19+.8*(.5+.5*cos(d*12-b*PI))**2;
+    line(c,-630*depth,174*depth,630*depth,174*depth,'#e2659f7a',2*depth);
+    for(const side of [-1,1]){
+      c.save();c.translate(318*depth*side,0);c.scale(depth,depth);
+      box(c,-7,-61,14,238,'#110916');
+      box(c,-41,158,82,18,'#100919',6);box(c,-27,144,54,16,'#12091c',4);
+      c.translate(0,-83);
+      const f=c.createRadialGradient(0,0,28,0,0,177);
+      f.addColorStop(0,hue+'f2');f.addColorStop(1,hue+'00');
+      c.save();c.globalAlpha=on;c.globalCompositeOperation='screen';c.fillStyle=f;c.fillRect(-178,-178,356,356);c.restore();
+      c.save();c.scale(.81,1);
+      const g=c.createRadialGradient(0,0,0,0,0,90);
+      g.addColorStop(0,'#fffdeb');g.addColorStop(.55,'#ffcb84');g.addColorStop(1,hue);
+      dot(c,0,0,86,'#432040');c.globalAlpha=on;c.fillStyle=g;c.fill();c.globalAlpha=1;
+      for(let j=-3;j<=3;j++){
+        c.beginPath();c.ellipse(0,0,Math.abs(j)*26+.1,86,0,0,tau);
+        c.strokeStyle='#301536ba';c.lineWidth=2.5;c.stroke();
+      }
+      c.restore();
+      for(const k of [-1,1])box(c,-38,79*k-7,76,14,'#180f28',5);
+      dot(c,0,-97,10,'#c99349');c.restore();
+    }
+  }
+  c.restore();
+  for(let m=0;m<50;m++){
+    const v=(b*.17+hash(m+20))%1;
+    const xx=hash(m)*928+84*sin(6*v+m),yy=v*600-46;
+    c.save();c.translate(xx,yy);c.rotate(m+b*1.3);
+    c.scale(.5+.28*sin(b+m),1);dot(c,0,0,2+6*hash(m+110),'#ff96b7df');c.restore();
+  }
+}
+
 export function drawMotionFile(c:C,i:number,b:number,a:RenderInput):void {
   const file=files[i]!;
   const zoom=step(b,8,11)*(1-step(b,13,16));
@@ -347,14 +455,15 @@ export function drawMotionFile(c:C,i:number,b:number,a:RenderInput):void {
     [String(Math.round(b*150)),pc,db],[String(floor(4*b)),pc,Math.round(180*zoom)+'°'],
     ['春 / α',pc,String(floor(b*100))],[db,Math.round(a.energy*100)+' %',Math.round(b*36)+'°'],
     ['+ 36 px','3 px',pc],[Math.round(b*67.5)+'°',pc,String(Math.round(465+54*sin(b*PI/4)))],
+    ['464, 261',pc,Math.round(180*zoom)+'°'],[pc,db,String(floor(b*100))],
   ];
   c.save();
   motionDesk(c,b,a,file,values[i]!);
-  const u=zoom*[.16,.24,.36,.95,.79,.94][i]!;
+  const u=zoom*[.16,.24,.36,.95,.79,.94,.55,.98][i]!;
   c.translate(784+16*u,365+85*u);c.scale(1+.74*u,1+.74*u);c.translate(-464,-261);
   c.beginPath();c.rect(0,0,928,522);c.clip();
-  [cinema,folding,matte,spectrum,roto,station][i]!(c,b,a);
-  // The track matte and roto brush place their tool overlays after filtering.
-  if(i!==2&&i!==4)applyArtwork(c,0,0,928,522);
+  [cinema,folding,matte,spectrum,roto,station,foundry,relay][i]!(c,b,a);
+  // The track matte, meters and roto brush place tool overlays after filtering.
+  if(i!==2&&i!==3&&i!==4)applyArtwork(c,0,0,928,522);
   c.restore();
 }

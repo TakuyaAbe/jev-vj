@@ -1,3 +1,4 @@
+import {mark} from './marks';
 import type { RenderInput } from '../../types';
 import {applyArtwork} from './artwork';
 import { ease, grotesk, mincho, imprint } from '../press/composition';
@@ -98,19 +99,20 @@ function saveDialog(c:C,b:number) {
   c.save(); c.translate(800,450); c.scale(.9+.1*p,.9+.1*p);
   c.globalAlpha=p;
   c.shadowBlur=50; c.shadowColor='#08041166'; c.shadowOffsetY=20;
-  box(c,-391,-138,782,276,'#343438',16);
+  box(c,-282,-106,564,212,'#3a3a3c',11);
   c.shadowColor='transparent';
-  box(c,-390,-137,780,48,'#29292d',14); box(c,-390,-110,780,20,'#29292d');
-  label(c,'組版',0,-113,21,'#cccbd1',600,'center');
-  label(c,'ドキュメントへの変更を保存しますか？',0,-40,32,'#fff',700,'center');
-  label(c,'ひなまつり_最終_修正_最終2_入稿用.indd',0,8,21,'#cdcdd1',450,'center');
-  for(const [j,text] of ['保存しない','キャンセル','保存'].entries()){
-    const x=[-352,20,192][j]!,w=j?160:199;
-    box(c,x,55,w,56,j===2?'#307af6':j===0&&hover?down?'#9b251a':'#e34a32':'#58585d',9);
-    label(c,text,x+w/2,84,23,'#fff',600,'center');
+  box(c,-281,-105,562,35,'#303032',10);box(c,-281,-85,562,15,'#303032');
+  mark(c,3,0,-87,17);
+  label(c,'Save changes to the document before closing?',0,-32,18,'#fff',600,'center');
+  label(c,'ひなまつり_最終_修正_最終2_入稿用.indd',0,-2,14,'#cdcdd1',400,'center');
+  label(c,'If you don’t save, your changes will be lost.',0,21,13,'#cdcdd1',400,'center');
+  for(const [j,text] of ["Don’t Save",'Cancel','Save'].entries()){
+    const x=[-258,46,158][j]!,w=j?100:124;
+    box(c,x,52,w,32,j===2?'#307af6':j===0&&hover?down?'#9b251a':'#da4934':'#57575b',6);
+    label(c,text,x+w/2,68,14,'#fff',500,'center');
   }
   const f=tween(b,125.75,127.35);
-  cursor(c,262-506*f+Math.sin(b*11)*2,90-63*Math.sin(f*Math.PI)+Math.cos(b*6)*3,down);
+  cursor(c,212-401*f+Math.sin(b*11)*2,70-42*Math.sin(f*Math.PI)+Math.cos(b*6)*3,down);
   c.restore();
 }
 
@@ -155,7 +157,7 @@ function pullback(c:C,b:number,a:RenderInput) {
   if(b>=9) {
     const f=tween(b,9,10);
     box(c,246,411,253,44*f,'#282629',4);
-    if(f>.7) label(c,'↗　桃の花_ブレンド.ai',373,434,19,'#f5f2fc',600,'center');
+    if(f>.7) label(c,'↗   桃の花_ブレンド.ai',373,434,14,'#f5f2fc',500,'center');
   }
   if(b>=12) cursor(c,369+tween(b,12,15)*539,376+42*Math.sin(b),b>=15.5);
 }
@@ -205,7 +207,7 @@ function frame(c:C,a:RenderInput,slot:number,b:number,beat:number) {
   // Desk edges leave the projection as the camera enters the working area.
   const dolly=slot===7?tween(b,7.5,12):pull?1-tween(b,0,5):0;
   if(slot===14 && b>8 && b<12) {
-    // Move in on すべて修正 before the click, then hold for two beats.
+    // Move in on Fix All before the click, then hold for two beats.
     const p=tween(b,8,10);
     c.translate(800,450); c.scale(1+1.34*p,1+1.34*p);
     c.translate(-800+p*248,-450+p*113);

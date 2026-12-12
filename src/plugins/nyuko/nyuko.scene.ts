@@ -6,7 +6,7 @@ import { draw } from './show';
 
 import { nyukoCues, macCues } from './scores';
 import { drawMac } from './mac-show';
-import { catalog, drawFile, clubCues, drawClub } from './catalog';
+import { catalog, drawFile, clubCues, drawClub, festivalCues, drawFestival } from './catalog';
 
 // Each cut has its own playhead. A fresh cue starts on frame zero, including
 // when the analyzer has not acquired tempo yet. Slew to its nearest beat once
@@ -32,7 +32,7 @@ function clock() {
   };
 }
 
-function scenes(group: 'nyuko'|'macvj'|'files'|'club', cues: ReadonlyArray<readonly [string,string]>, render: typeof draw) {
+function scenes(group: 'nyuko'|'macvj'|'files'|'club'|'festival', cues: ReadonlyArray<readonly [string,string]>, render: typeof draw) {
   const ids = PACKS.get(group)!;
   return cues.map(([name,description], index) => {
     const head = clock();
@@ -47,4 +47,4 @@ function scenes(group: 'nyuko'|'macvj'|'files'|'club', cues: ReadonlyArray<reado
   });
 }
 
-export default [...scenes('nyuko',nyukoCues,draw), ...scenes('macvj',macCues,drawMac),...scenes('files',catalog,drawFile),...scenes('club',clubCues,drawClub)];
+export default [...scenes('nyuko',nyukoCues,draw), ...scenes('macvj',macCues,drawMac),...scenes('files',catalog,drawFile),...scenes('club',clubCues,drawClub),...scenes('festival',festivalCues,drawFestival)];

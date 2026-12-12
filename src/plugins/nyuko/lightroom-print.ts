@@ -1,4 +1,4 @@
-import {type C, TAU, box, dot, ellipse, fade, fill, grain, label, line, points, type} from './print-tools';
+import {type C, TAU, box, dot, ellipse, fade, fill, grain, label, line, points, ramp, type} from './print-tools';
 import {pizza,hishi,sakura} from './mochi';
 
 const {sin,cos,PI}=Math;
@@ -93,8 +93,22 @@ function menuBackdrop(){
   grain(c,.11);
   return el;
 }
-export function menuPrint(c:C,b:number,p:number){
+export function menuPrint(c:C,b:number,p:number,photo?:CanvasImageSource,pw=1,ph=1){
   c.drawImage(poster??=menuBackdrop(),0,0);
-  c.save();c.translate(869,363);c.rotate(b*PI/8);
-  pizza(c,0,0,601+p*32,p*.65);c.restore();
+  if(photo){
+    const s=Math.max(1200/pw,720/ph);
+    c.save();c.globalCompositeOperation='screen';c.globalAlpha=.48;
+    c.drawImage(photo,(1200-pw*s)*.5,(720-ph*s)*.5,pw*s,ph*s);c.restore();
+  }
+  const lift=ramp(b,3.5,5.25)-ramp(b,11.4,13.25);
+  const cross=ramp(b,5,8.25)-ramp(b,9,11.75);
+  c.save();c.translate(869,363);
+  c.rotate(-PI/2*(1-ramp(b,0,3.5))+1.5*PI*ramp(b,13.25,16));
+  pizza(c,0,0,596+p*34,lift,{
+    x:-lift*(147+36*p)-468*cross,
+    y:lift*(-104-70*p+112*cross+87*sin((b-8)*.83)),
+    angle:.54*lift*sin((b-8)*.85),
+    scale:1+lift*(.12+.56*cross+.3*p),
+  });
+  c.restore();
 }

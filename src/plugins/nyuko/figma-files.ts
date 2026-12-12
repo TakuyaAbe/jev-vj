@@ -18,12 +18,14 @@ export const figmaFiles=[
   ['雛壇マスター','親コンポーネントを差し替えると雛壇の全員が女雛になる。'],
 ] as const;
 const files:FigFile[]=[
-  {title:'NEEDLE',pages:['試聴中','アルバム','アイコン'],layers:['Phone / 01','ジャケット','盤面','レーベル','曲名','再生時間','シークバー','再生コントロール','音量','ステータスバー'],size:[332,666],swatch:'C8FB31'},
-  {title:'夜間鉄道',pages:['経路検索','終電案内','駅一覧'],layers:['路線図','桃色線','弥生駅','上巳駅','山の手線','雛見線','白酒駅','桃源駅','現在地','到着時刻'],size:[974,638],swatch:'ED2B31'},
-  {title:'山荘 弥生',pages:['宿泊予約','お部屋','季節の便り'],layers:['Desktop','メインビジュアル','朝霧','桃の枝','空室照会','日付','大人','お子さま','宿泊日数','予約ボタン'],size:[948,640],swatch:'89442A'},
-  {title:'押すな',pages:['状態一覧','仕様','色見本'],layers:['Button','状態 = 通常','文字','塗り','状態 = 押下','文字','塗り','状態 = 無効','文字','塗り'],size:[918,600],swatch:'FD4928'},
-  {title:'御殿飾り',pages:['インスタンス','衣装','小道具'],layers:['ひな壇','女雛 / 親','緋毛氈','内裏雛','三人官女','五人囃子','随身','仕丁','金屏風','菱餅'],size:[926,654],swatch:'F43135'},
-  {title:'OKACHI DOMINO',pages:['ご注文','ご注文完了','店舗一覧'],layers:['Web / 注文','菱餅ピザ','チーズ','桜餅','菱餅','枚数を選ぶ','マイナス','プラス','お会計','注文ボタン','レシート'],size:[972,648],swatch:'F83628'},
+  {title:'NEEDLE',pages:['Now playing','Album','Icons'],layers:['Phone / 01','Album cover','Record','Label','Track title','Time','Seek bar','Controls','Volume','Status bar'],size:[332,666],swatch:'C8FB31'},
+  {title:'夜間鉄道',pages:['Route planner','Last train','Stations'],layers:['Map','Peach line','弥生駅','上巳駅','山の手線','雛見線','白酒駅','桃源駅','Current location','Arrival time'],size:[974,638],swatch:'ED2B31'},
+  {title:'山荘 弥生',pages:['Reservations','Rooms','Journal'],layers:['Desktop','Hero image','Morning mist','Peach branch','Availability','Date','Adults','Children','Nights','Book now'],size:[948,640],swatch:'89442A'},
+  {title:'押すな',pages:['States','Specs','Colors'],layers:['Button','State = Default','Text','Fill','State = Pressed','Text','Fill','State = Disabled','Text','Fill'],size:[918,600],swatch:'FD4928'},
+  {title:'御殿飾り',pages:['Instances','Costumes','Props'],layers:['Display','女雛 / Main','Red felt','内裏雛','三人官女','五人囃子','随身','仕丁','Gold screen','菱餅'],size:[926,654],swatch:'F43135'},
+  {title:'OKACHI DOMINO',pages:['Order','Confirmation','Store locator'],layers:['Web / Order','菱餅ピザ','Cheese','桜餅','菱餅','Quantity','Minus','Plus','Checkout','Order button','Receipt'],size:[972,648],swatch:'F83628'},
+  {title:'席替え',pages:['Seat map','Guests','Invitation'],layers:['Desktop','Shuffle','Seat number','Name tag','Tier 01','Tier 02','Tier 03','Tier 04','Tier 05','Stage'],size:[962,660],swatch:'EE542E'},
+  {title:'灯り',pages:['Light control','Scenes','Devices'],layers:['Dashboard','Lantern','Shade','Emission','Stem','Reflection','Levels','Master','Automation','Audio input'],size:[960,648],swatch:'F178B1'},
 ];
 
 function seg(c:C,x:number,y:number,u:number,v:number,col:string,w=1) {
@@ -53,7 +55,7 @@ function player(c:C,b:number,a:RenderInput) {
   for(let j=-1;j<=1;j++){
     c.save();c.translate(774+j*365,435);c.rotate(j*scratch*.14);
     const color=sleeves[j+1]!;
-    label(c,'#  0'+(j+2)+'   /   NOW PLAYING',-162,-350,14,'#acb3c8',600);
+    label(c,'#  0'+(j+2)+'   /   NOW PLAYING',-162,-347,12,'#acb3c8',450);
     box(c,-166,-333,332,666,'#24242a',29);
     label(c,'9:41',-137,-307,13,'white',700);box(c,-47,-317,94,23,'#000',19);
     label(c,'◼ ◼ ▰',135,-307,11,'white',600,'right');
@@ -98,7 +100,7 @@ function network(c:C,b:number,a:RenderInput) {
   const drag=step(b,2,9), warp=step(b,7,12)*(1-step(b,13,16));
   const colors=['#1440ef','#ff4428','#fca901','#54bc83','#db48a6'];
   const x=287,y=113;
-  bounds(c,x,y,974,638,blue,'#　終電検索　／　路線図');
+  bounds(c,x,y,974,638,blue,'#　Route planner  /  Map');
   c.save();c.translate(x,y);crop(c,0,0,974,638);
   box(c,0,0,974,638,'#fffdf4');
   for(let i=0;i<40;i++){
@@ -147,7 +149,7 @@ function network(c:C,b:number,a:RenderInput) {
 
 function inn(c:C,b:number,a:RenderInput) {
   const x=300,y=109;
-  bounds(c,x,y,948,640,blue,'#　山荘 弥生　／　空室照会');
+  bounds(c,x,y,948,640,blue,'#　山荘 弥生  /  Availability');
   c.save();c.translate(x,y);crop(c,0,0,948,640);
   box(c,0,0,948,640,'#f8f3e9');
   const day=step(b,0,8),moon=step(b,10,15);
@@ -193,7 +195,7 @@ function inn(c:C,b:number,a:RenderInput) {
 
 function buttons(c:C,b:number,a:RenderInput){
   const x=315,y=128;
-  bounds(c,x,y,918,600,violet,'❖　Button　／　状態一覧');
+  bounds(c,x,y,918,600,violet,'❖　Button  /  States');
   box(c,x,y,918,600,ink);
   const t=step(b,1,8);
   let lastX=0,lastY=0;
@@ -224,7 +226,7 @@ function buttons(c:C,b:number,a:RenderInput){
 function variants(c:C,b:number,a:RenderInput){
   const x=311,y=101;
   box(c,x,y,926,654,'#271430');
-  bounds(c,x,y,926,654,violet,'❖　御殿飾り　／　15 インスタンス');
+  bounds(c,x,y,926,654,violet,'❖　御殿飾り  /  15 instances');
   let n=0;
   for(const [row,count] of [2,3,5,2,3].entries()){
     const yy=y+88+127*row;
@@ -256,8 +258,8 @@ function variants(c:C,b:number,a:RenderInput){
     c.setLineDash([9,6]);bounds(c,xx-m*330,yy-m*315,m*660,m*630,violet,'');c.setLineDash([]);
     remote(c,xx+53,yy+38,2,1,0,true);
   }else{
-    box(c,541,682,466,60,'#17141c',12);
-    label(c,'インスタンスを切り離しました',774,712,22,'#fff',550,'center');
+    box(c,681,682,186,42,'#17141c',12);
+    label(c,'Instance detached',774,704,13,'#fff',450,'center');
   }
 }
 
@@ -282,7 +284,7 @@ function order(c:C,b:number,a:RenderInput) {
   const total=1+Math.round(32*step(b,2,8));
   const price='¥'+(total*1500).toLocaleString('en-US');
   const add=step(b,.25,1.9), pay=step(b,8,9.6), confirm=step(b,10,10.7);
-  bounds(c,288,105,972,648,blue,'#　OKACHI DOMINO CLUB　／　ご注文');
+  bounds(c,288,105,972,648,blue,'#　OKACHI DOMINO CLUB  /  Order');
   c.save();c.translate(288,105);crop(c,0,0,972,648);
   box(c,0,0,972,648,cream);
   box(c,0,0,972,67,navy);
@@ -357,7 +359,119 @@ function order(c:C,b:number,a:RenderInput) {
   c.restore();
 }
 
+// The seating chart is a permutation of fifteen fixed destinations. The cards
+// swap rows, orbit once, and snap to a new place on the next downbeat.
+const guests=['男雛','女雛','官女 一','官女 二','官女 三','太鼓','大鼓','小鼓','笛','謡','右大臣','左大臣','仕丁 一','仕丁 二','仕丁 三'];
+const seats=[2,3,5,2,3].flatMap((n,r)=>Array.from({length:n},(_,k)=>[398+(k-(n-1)/2)*144,135+r*107] as const));
+function seating(c:C,b:number,a:RenderInput){
+  const navy='#14264c',melon='#ee542e',cream='#fff6db';
+  bounds(c,293,96,962,660,blue,'#   席替え   /   Seat map');
+  c.save();c.translate(293,96);crop(c,0,0,962,660);box(c,0,0,962,660,cream);
+  box(c,0,0,962,65,navy);
+  label(c,'雛 壇 席 次 表',25,32,23,cream,700);
+  label(c,'THE DOLL ASSEMBLY      /      03.03',768,32,13,cream,550,'right');
+  box(c,789,0,173,660,melon);label(c,'GUESTS',813,34,15,cream,650);
+  label(c,'15',940,33,23,cream,750,'right');
+  const shuffle=step(b,1,2.5)+step(b,4,5.5)+step(b,7,8.5)+step(b,10,12.5);
+  const round=Math.min(3,floor(shuffle)),p=shuffle-round;
+  const flow=step(b,6.7,8.95)-step(b,10.6,12.8);
+  const loc=(id:number,r:number)=>(id+[0,5,11,8,0][r]!)%15;
+  for(let j=0;j<5;j++){
+    const y=135+107*j;
+    seg(c,18,y+51,768,y+51,'#e7ca9b');
+    label(c,'0'+(j+1),22,y,13,'#ac8062',600);
+    for(const [x,yy] of seats)if(yy===y){
+      c.save();c.setLineDash([3,4]);c.lineWidth=1;c.strokeStyle='#d4947b';c.strokeRect(x-60,y-42,120,84);c.restore();
+    }
+  }
+  for(let j=0;j<15;j++){
+    const from=loc(j,round),to=loc(j,round+1);
+    const [x0,y0]=seats[from]!,[x1,y1]=seats[to]!;
+    const theta=tau*j/15+b*1.14;
+    const x=(x0+(x1-x0)*p+23*sin(PI*p)*cos(3*j))*(1-flow)+flow*(398+275*cos(theta));
+    const y=(y0+(y1-y0)*p-45*sin(PI*p))*(1-flow)+flow*(345+218*sin(theta));
+    const col=['#1f4bc7','#fa596a','#f8c838','#218965','#ab75f7'][floor(j/3)]!;
+    const tag=guests[j]!,pos=p<.5?from:to;
+    label(c,String(pos+1).padStart(2,'0'),814,92+j*30,13,cream,600);
+    label(c,tag,858,92+j*30,14,cream,500);
+    c.save();c.translate(x,y);c.rotate(flow*(theta+PI*.5)+.1*sin(PI*p)*sin(j));
+    const size=1+.045*a.beatPulse-.11*flow;
+    c.scale(size,size);
+    box(c,-61,-43,126,90,navy,8);box(c,-61,-43,122,86,col,8);
+    dot(c,-2,-11,21,navy);dot(c,-2,-8,15,cream);
+    for(const side of [-1,1]){
+      dot(c,-2+side*6,-9,1.6,navy);
+      dot(c,-2+side*10,-4,2.5,melon);
+    }
+    if(j%2===0)box(c,-8,-40,12,13,navy,4);
+    else for(let k=0;k<3;k++)dot(c,-15+12*k,-32+(k-1)**2*3,4.4,'#ffda33');
+    box(c,-41,12,82,23,cream,12);label(c,tag,0,24,13,navy,700,'center');
+    label(c,String(pos+1).padStart(2,'0'),-53,-29,11,navy,600);
+    c.restore();
+  }
+  const held=p>.01&&p<.98;
+  box(c,803,557,145,66,held?navy:cream,34);
+  label(c,'席 替 え',875,590,22,held?cream:navy,750,'center');
+  if(flow>0){
+    c.save();c.translate(398,345);c.scale(flow,flow);c.globalCompositeOperation='multiply';
+    for(const sign of [-1,1]){
+      c.save();c.rotate(sign*.77*b);
+      const dots=new Path2D();
+      for(let y=-16;y<=16;y++)for(let x=-16;x<=16;x++){
+        const r=Math.hypot(x,y),theta=Math.atan2(y,x);
+        const d=12+4*cos(5*theta+.2*sign*b)+a.bass-r;
+        if(d<=0)continue;
+        const size=Math.min(4,d*.7)*(.9+.18*sin(r*.7-b));
+        dots.moveTo(x*8+size,y*8);dots.arc(x*8,y*8,size,0,tau);
+      }
+      c.fillStyle=sign>0?'#fa3868':'#2b4cf4';c.fill(dots);c.restore();
+    }
+    c.restore();
+  }
+  cursor(c,878-417*flow,598-227*flow,held);c.restore();
+}
+
+function dimmers(c:C,b:number,a:RenderInput){
+  const color=['#ff8fa8','#ffa458','#e98eff','#ff597f','#ecb061','#8e69ff','#ff8db3'];
+  bounds(c,294,101,960,648,blue,'#   灯り   /   Controls');
+  c.save();c.translate(294,101);crop(c,0,0,960,648);box(c,0,0,960,648,'#110e1e');
+  label(c,'宵 の 灯',31,37,24,'#fff3cf',650);
+  label(c,'STAGE  /  01           LIGHTS  07',926,37,13,'#c2bfd4',500,'right');
+  seg(c,26,73,934,73,'#393547');
+  const all=step(b,8,11)-step(b,13,16);
+  const drag=step(b,1,8)-step(b,13,16);
+  for(let n=0;n<7;n++){
+    const x=103+n*126,col=color[n]!;
+    const z=.18+.72*Math.max(all,Math.exp(-.7*(6*drag-n)**2))+.095*a.bass;
+    const y=219+sin(b*1.5+n)*12;
+    seg(c,x,76,x,y,'#78728d',1.3);seg(c,x,y,x,339,'#45405a',4);
+    box(c,x-38,337,76,6,'#57546c',3);
+    const r=82+86*z;
+    const shine=c.createRadialGradient(x,y,0,x,y,r);
+    shine.addColorStop(0,col+'d9');shine.addColorStop(1,col+'00');
+    c.save();c.globalCompositeOperation='screen';c.globalAlpha=z;
+    c.fillStyle=shine;c.fillRect(x-r,y-r,2*r,2*r);c.restore();
+    c.save();c.translate(x,y);c.scale(1,1.33);
+    dot(c,0,0,48,'#29203e');
+    c.globalAlpha=z;dot(c,0,0,48,col);dot(c,0,0,29+11*a.beatPulse,'#ffefc7');
+    for(let k=-3;k<=3;k++){
+      c.beginPath();c.ellipse(0,0,2+Math.abs(k)*14,48,0,0,tau);c.lineWidth=1.4;c.strokeStyle='#140d30a8';c.stroke();
+    }
+    c.restore();
+    box(c,x-24,y-61,48,9,'#352d4b',2);box(c,x-24,y+53,48,9,'#352d4b',2);
+    box(c,x-57,370,114,164,'#211e32',15);label(c,'0'+(n+1),x-39,391,12,'#c1becc',600);
+    label(c,Math.round(z*100)+'%',x+39,391,12,col,650,'right');
+    box(c,x-3,411,6,98,'#3f3a56',4);box(c,x-3,509-98*z,6,98*z,col,4);
+    box(c,x-19,504-98*z,38,10,'#f9e8f9',5);
+  }
+  label(c,'MASTER',49,589,14,'#ddd8ef',600);
+  box(c,147,585,634,7,'#3b324d',5);box(c,147,585,634*drag,7,'#ff7599',5);dot(c,147+634*drag,588,11,'white');
+  box(c,807,567,100,41,all>.6?'#ff86bf':'#37304c',24);
+  label(c,'ALL',857,588,14,all>.6?ink:'white',700,'center');
+  cursor(c,147+634*drag+76*all,588,b>1&&b<13);c.restore();
+}
+
 export function drawFigmaFile(c:C,i:number,b:number,a:RenderInput):void {
-  const draw=[player,network,inn,buttons,variants,order][i]!;
-  figBoard(c,i===0?2:i===3?1:0,b,()=>draw(c,b,a),files[i]!);
+  const draw=[player,network,inn,buttons,variants,order,seating,dimmers][i]!;
+  figBoard(c,i===0||i===7?2:i===3||i===6?1:0,b,()=>draw(c,b,a),files[i]!);
 }

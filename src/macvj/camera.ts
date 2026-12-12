@@ -1,4 +1,4 @@
-import { setLightroomPhoto } from '../plugins/nyuko/lightroom';
+import { setLightroomPaused, setLightroomPhoto } from '../plugins/nyuko/lightroom';
 import { get, native, notice } from './sound';
 
 type Source = HTMLCanvasElement | HTMLImageElement | HTMLVideoElement;
@@ -18,7 +18,7 @@ function download(blob:Blob) {
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 
-export function setupCamera(open:()=>void,refresh:()=>void) {
+export function setupCamera(open:()=>void,refresh:()=>void,play:()=>void) {
   const bridge=native?.cameraInput;
   const lens=get<HTMLSelectElement>('lens'), panel=get('camera');
   const start=get('webcam'), snap=get('shutter'), resume=get('resumeLive'), movie=get('movie');
@@ -29,38 +29,58 @@ export function setupCamera(open:()=>void,refresh:()=>void) {
   let generation=0, enabled=false, requested=false, recording=false;
   let stream:MediaStream|undefined, recorder:MediaRecorder|undefined;
 
+  const state=get('cameraState'), settings=get('cameraSettings');
+  settings.onclick=()=>bridge?.postMessage('settings');
+  let timer=0;
+  function status(text:string,level='idle'){
+    state.textContent=text;
+    state.dataset.level=level;
+    settings.hidden=level!=='denied'||!bridge;
+  }
+  function waitForFrame(message:string,ms=8000,settingsAvailable=false){
+    clearTimeout(timer);
+    timer=window.setTimeout(()=>error(message,settingsAvailable),ms);
+  }
   function display(){
     // Keep a captured photo available on return, but off the automated reels.
     setLightroomPhoto(enabled?photo??live:null,photo?name:'LIVE');
     refresh();
   }
   function controls(){
+    if(live)status(photo?'Still':recording?'Recording':'Live',photo?'idle':'live');
+    else if(!requested)status(photo?'Still':'Sample');
     lens.disabled=requested;
     start.classList.toggle('on',requested);
-    get('cameraAction').textContent=live?'カメラ停止':requested?'接続を中止':'カメラ開始';
+    get('cameraAction').textContent=live?'Stop Camera':requested?'Cancel':'Start Camera';
     snap.disabled=!live;
     resume.hidden=!live||!photo;
     get('resetPhoto').hidden=!photo||requested;
     movie.disabled=!live||(!bridge&&typeof MediaRecorder==='undefined');
-    get('rec').textContent=recording?'録画停止':'録画';
+    get('rec').textContent=recording?'Stop Recording':'Record';
     movie.classList.toggle('on',recording);
   }
   function devices(list:Device[]){
     const old=lens.value;
-    lens.replaceChildren(new Option('既定のカメラ',''));
+    lens.replaceChildren(new Option('Default Camera',''));
     for(const d of list)if(d.id)lens.add(new Option(d.label,d.id));
     if(list.some(d=>d.id===old))lens.value=old;
   }
   async function enumerate(){
-    if(bridge)return bridge.postMessage('list');
+    if(bridge){
+      try{bridge.postMessage('list')}catch{status('Camera controls unavailable. Restart MacVJ.','error')}
+      return;
+    }
     try{
       const list=await navigator.mediaDevices?.enumerateDevices();
-      devices((list??[]).filter(d=>d.kind==='videoinput').map((d,i)=>({id:d.deviceId,label:d.label||'カメラ '+(i+1)})));
+      devices((list??[]).filter(d=>d.kind==='videoinput').map((d,i)=>({id:d.deviceId,label:d.label||'Camera '+(i+1)})));
     }catch{devices([])}
   }
   function stop(){
     generation++;
-    if(requested)bridge?.postMessage('stop');
+    clearTimeout(timer);
+    if(requested&&bridge){
+      try{bridge.postMessage('stop')}catch{notice('Could not stop camera. Quit MacVJ to close the device.')}
+    }
     requested=false;
     if(recorder?.state==='recording')recorder.stop();
     recorder=undefined; recording=false;
@@ -68,12 +88,24 @@ export function setupCamera(open:()=>void,refresh:()=>void) {
     stream=undefined; video.srcObject=null; live=null;
     display(); controls();
   }
-  function error(text:string){stop();notice(text)}
+  function error(text:string,denied=false){
+    stop();
+    status(text,denied?'denied':'error');
+    state.scrollIntoView({block:'nearest'});
+    if(bridge&&!denied)void enumerate();
+  }
   function receive(source:Source){
     const first=!live;
     live=source;
-    if(first){photo=null;controls();notice('');void enumerate()}
-    if(!photo)setLightroomPhoto(live,'LIVE');
+    if(first){
+      clearTimeout(timer);
+      photo=null;
+      controls();notice('');void enumerate();
+      // A paused program otherwise keeps the original Fuji frame indefinitely.
+      play();
+      display();
+    }else if(!photo)setLightroomPhoto(live,'LIVE','frame');
+    if(bridge)waitForFrame('Camera preview stalled. Try again.');
   }
   async function frame(data:string){
     if(!requested)return;
@@ -83,36 +115,64 @@ export function setupCamera(open:()=>void,refresh:()=>void) {
     try{
       await img.decode();
       if(requested&&ticket===generation)receive(img);
-    }catch{ /* An incomplete frame can be dropped. */ }
+    }catch{
+      if(ticket===generation)error('Invalid camera frame. Try another camera.');
+    }
   }
   window.macvjCamera=(kind,value)=>{
     if(kind==='devices')devices(value as Device[]);
-    else if(kind==='saved')notice('ピクチャ / MacVJ に保存しました　'+String(value));
+    else if(kind==='saved')notice('Saved to Pictures/MacVJ/'+String(value));
     else if(kind==='saveError'){notice(String(value));controls()}
     else if(!requested)return;
+    else if(kind==='state'&&value==='denied')error('Allow MacVJ in Privacy & Security → Camera.',true);
+    else if(kind==='state'&&value==='permission'){
+      status('Allow camera access in the macOS prompt…','waiting');
+      waitForFrame('No response. Check Privacy & Security → Camera.',60000,true);
+    }else if(kind==='state'&&value==='connecting'){
+      status('Waiting for video…','waiting');
+      waitForFrame('No video. Check your camera connection.');
+    }
     else if(kind==='frame')return frame(String(value));
     else if(kind==='recording'){recording=!!value;controls()}
     else if(kind==='error')error(String(value));
   };
 
   async function begin(){
+    // While the deck is warming up, the renderer also fills preview tiles.
+    if(!window.macvjReady)return;
     const ticket=++generation;
     requested=true;notice('');controls();
-    if(bridge)return bridge.postMessage('start:'+lens.value);
     try{
+      if(bridge){
+        status('Starting camera…','waiting');
+        waitForFrame('No response from MacVJ. Restart the app.');
+        return bridge.postMessage('start:'+lens.value);
+      }
+      if(!navigator.mediaDevices?.getUserMedia){
+        error('Camera unavailable here. Use MacVJ.app, HTTPS or localhost.');return;
+      }
+      status('Waiting for camera access…','waiting');
+      waitForFrame('No response. Check camera access for this page.',60000);
       const media=await navigator.mediaDevices.getUserMedia({audio:false,video:{
         deviceId:lens.value?{exact:lens.value}:undefined,width:{ideal:1280},height:{ideal:720},
       }});
       if(ticket!==generation){media.getTracks().forEach(t=>t.stop());return}
       stream=media;
+      status('Waiting for video…','waiting');
+      waitForFrame('No video. Check your camera connection.');
       media.getVideoTracks()[0]!.onended=()=>{
-        if(ticket===generation)error('カメラの接続が切れました。');
+        if(ticket===generation)error('Camera disconnected.');
       };
       video.srcObject=media;
       await video.play();
       if(ticket===generation)receive(video);
-    }catch{
-      if(ticket===generation)error('カメラを開始できません。機器の接続とカメラの使用許可を確認してください。');
+    }catch(e){
+      if(ticket!==generation)return;
+      const reason=e instanceof Error?e.name:'';
+      if(reason==='NotAllowedError')error('Camera blocked. Allow access in browser settings.');
+      else if(reason==='NotFoundError'||reason==='OverconstrainedError')error('No camera found. Check the connection.');
+      else if(reason==='NotReadableError')error('Camera unavailable or in use.');
+      else error('Could not start camera. '+reason);
     }
   }
   function capture(){
@@ -126,7 +186,7 @@ export function setupCamera(open:()=>void,refresh:()=>void) {
     name='CAM_'+new Date().toTimeString().slice(0,8).replaceAll(':','')+'.JPG';
     display();controls();
     if(bridge)bridge.postMessage('save:'+still.toDataURL('image/jpeg',.95).split(',')[1]!);
-    else still.toBlob(blob=>blob?download(blob):notice('写真を保存できません。'),'image/jpeg',.95);
+    else still.toBlob(blob=>blob?download(blob):notice('Could not save photo.'),'image/jpeg',.95);
   }
   function record(){
     if(!live)return;
@@ -145,12 +205,13 @@ export function setupCamera(open:()=>void,refresh:()=>void) {
         if(recorder===clip){recording=false;controls()}
         if(chunks.length)download(new Blob(chunks,{type:chunks[0]!.type}));
       };
-      clip.onerror=()=>notice('録画に失敗しました。');
+      clip.onerror=()=>notice('Recording failed.');
       clip.start(1000);
       recorder=clip;recording=true;controls();
-    }catch{notice('このブラウザでは録画できません。')}
+    }catch{notice('Recording unavailable in this browser.')}
   }
   async function importPhoto(file:File){
+    if(!window.macvjReady)return;
     const ticket=generation;
     const img=new Image(), url=URL.createObjectURL(file);
     try {
@@ -159,12 +220,13 @@ export function setupCamera(open:()=>void,refresh:()=>void) {
       if(ticket!==generation)return;
       stop();open();photo=img;name=file.name;
       notice('');display();controls();
-    }catch{notice('写真を開けません。JPEGやPNGを選んでください。')}
+    }catch{notice('Could not open photo. Choose a JPEG or PNG.')}
     finally{URL.revokeObjectURL(url)}
   }
 
   lens.onchange=()=>lens.blur();
-  start.onclick=()=>requested?stop():void begin();
+  start.onclick=()=>{if(enabled)requested?stop():void begin()};
+  navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled&&!requested&&!bridge)void enumerate()});
   snap.onclick=capture;
   movie.onclick=record;
   resume.onclick=get('resetPhoto').onclick=()=>{photo=null;display();controls()};
@@ -179,6 +241,7 @@ export function setupCamera(open:()=>void,refresh:()=>void) {
   });
   window.addEventListener('pagehide',stop);
   return {
+    setPaused:setLightroomPaused,
     show(on:boolean){
       if(enabled===on)return;
       enabled=on;panel.hidden=!on;

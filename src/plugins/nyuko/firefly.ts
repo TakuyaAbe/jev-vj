@@ -1,3 +1,4 @@
+import {mark} from './marks';
 import type {RenderInput} from '../../types';
 import {applyArtwork} from './artwork';
 import {box,cursor,dot,fade,fill,label,line,points,ramp,TAU,type C} from './print-tools';
@@ -16,10 +17,12 @@ const prompts=[
   '締切前なので猫の手を借りたい。手は多め。へにゃっとした線の落書き。',
   '「春」の一文字。鏡面のクローム、映り込む夕焼け、溶けた金属。',
   '地下鉄の終点は深海。光る水母の群れ、消失点、シネマスコープ。',
-  'OKACHI DOMINO CLUB　桜餅と菱餅が宇宙を漂うピザの惑星。レコード広告。'
+  'OKACHI DOMINO CLUB　桜餅と菱餅が宇宙を漂うピザの惑星。レコード広告。',
+  'ひな壇を地層のように積んで。手でちぎった色紙。屏風とお人形、重なる影。',
+  'ぼんぼりを月まで飛ばして。夜の湖、満月、きらきらした水面。絵本の挿絵。'
 ];
-const styles=['吹きガラス','多色木版画','落書き','液体金属','深海写真','宇宙広告'];
-const choice=[1,2,3,0,1,2];
+const styles=['Blown glass','Woodblock print','Doodle','Liquid metal','Underwater','Space advertising','Layered paper','Storybook'];
+const choice=[1,2,3,0,1,2,1,0];
 const white='#f8f8f9',dim='#b4b4b9',border='#454548',action='#526eff';
 const {floor,round,sin,cos}=Math;
 const gradient=(c:C,x:number,y:number,w:number,h:number)=>fade(c.createLinearGradient(x,y,x+w,y+h),'#ff5b27','#fb207b','#b236ff','#4b68fe');
@@ -34,70 +37,78 @@ const icons=[
 function icon(c:C,x:number,y:number,n:number,col=white){
   c.save();c.translate(x-12,y-12);c.lineJoin='round';c.lineCap='round';line(c,icons[n]!,col,1.65);c.restore();
 }
-function ui(c:C,i:number){
-  box(c,0,0,1600,900,'#151516');
+function ui(c:C,i:number,style=styles[i]!){
+  const txt=(s:string,x:number,y:number,col=white,w=450,size=12.5)=>label(c,s,x,y,size,col,w);
+  const arrow=(x:number,y:number)=>points(c,[x,y,x+4,y+4,x+8,y],dim,1.2);
+  box(c,0,0,1600,900,'#161618');
   box(c,0,0,1600,60,'#222224');box(c,0,59,1600,1,border);
-  for(let j=0;j<3;j++)box(c,21,23+j*6,19,1.7,white);
-  c.save();c.translate(66,13);
-  fill(c,'M0 31L10 1H27L37 31H25L18 10L10 31ZM11 24L18 18L23 31H15Z',gradient(c,0,1,32,31));
-  c.restore();
-  label(c,'Adobe Firefly',114,31,21,white,750);
-  label(c,'／',271,31,16,dim);label(c,'画像を生成',305,31,16,white,650);
-  label(c,'ファイル　　編集　　表示',446,31,14,dim,500);
-  label(c,'フィードバック　　　？　　⋮',1511,30,15,dim,550,'right');
-  dot(c,1551,30,17,'#fea0ba');label(c,'桃',1551,31,16,'#490831',700,'center');
+  for(let j=0;j<3;j++)box(c,21,24+j*5,16,1.4,white);
+  mark(c,10,73,30,32,gradient(c,56,14,32,32));
+  txt('Home',630,31,dim);txt('Create',701,31);txt('Explore',778,31,dim);txt('Files',862,31,dim);
+  box(c,700,57,40,2,white);
+  txt('Give feedback',1327,31,dim);txt('?',1456,30,white,500,14);
+  c.strokeStyle=dim;c.lineWidth=1.4;c.beginPath();c.arc(1460,30,9,0,TAU);c.stroke();
+  for(let j=0;j<9;j++)dot(c,1498+j%3*5,25+floor(j/3)*5,1.45,white);
+  dot(c,1551,30,15,'#fea0ba');label(c,'桃',1551,31,13,'#490831',550,'center');
   box(c,0,60,77,840,'#202022');box(c,77,60,267,840,'#29292b');
   box(c,343,60,1,840,border);box(c,76,60,1,840,border);
-  ['画像','動画','編集','音声','文字','履歴'].forEach((text,j)=>{
-    const y=j===5?820:100+87*j;
-    if(!j)box(c,8,y-25,60,69,'#394271',12);
+  ['Image','Video','Edit','Audio','Text','History'].forEach((text,j)=>{
+    const y=j===5?833:99+74*j;
+    if(!j)box(c,10,y-21,56,59,'#394271',10);
     icon(c,38,y,j,j?dim:white);
-    label(c,text,38,y+26,12,j?dim:white,650,'center');
+    label(c,text,38,y+23,11,j?dim:white,480,'center');
   });
-  label(c,'一般設定',97,100,18,white,700);
-  label(c,'リセット',322,100,13,'#9db0ff',550,'right');
+  txt('General settings',97,93,white,590,14);
+  txt('Reset all',273,93,'#a8b6ff',500,12);
   const menu=(name:string,v:string,y:number)=>{
-    label(c,name,97,y,14,white,550);box(c,97,y+18,226,41,border,8);box(c,98,y+19,224,39,'#202022',7);
-    label(c,v,111,y+39,14,white,550);label(c,'⌄',300,y+35,19,dim);
+    txt(name,97,y,dim,450,12);box(c,97,y+16,226,35,border,6);box(c,98,y+17,224,33,'#202022',5);
+    txt(v,110,y+34);arrow(301,y+32);
   };
-  menu('モデル','Firefly Image 4',146);
-  menu('縦横比','▭    ワイドスクリーン (16:9)',242);
-  box(c,97,323,226,1,border);
-  label(c,'コンテンツタイプ',97,353,15,white,650);
-  label(c,'自動',277,353,12,dim,500,'right');box(c,287,344,35,18,'#606064',14);dot(c,297,353,7,white);
+  menu('Model','Image 4',131);
+  box(c,212,156,36,17,'#3957df',4);txt('NEW',218,165,white,600,10);
+  menu('Aspect ratio','▭    Widescreen (16:9)',211);
+  box(c,97,283,226,1,border);
+  txt('Content type',97,308,white,560,13.5);
+  txt('Auto',251,308,dim,450,12);box(c,289,300,32,16,'#606064',13);dot(c,298,308,6,white);
   const photo=i===0||i===4;
   for(let j=0;j<2;j++){
     const active=Number(photo)===j;
-    box(c,97+j*116,380,109,40,active?'#424d80':border,8);
-    label(c,j?'写真':'アート',151+j*116,401,14,active?'#dddfff':white,600,'center');
+    box(c,97+j*116,332,109,37,active?'#424d80':border,7);
+    c.save();c.translate(127+j*116,350);c.scale(.7,.7);icon(c,0,0,j?0:2);c.restore();
+    label(c,j?'Photo':'Art',162+j*116,351,12.5,active?'#dddfff':white,500,'center');
   }
-  box(c,97,442,226,1,border);
-  label(c,'視覚的な適用量',97,473,14,white,650);
-  box(c,99,504,221,4,'#59595e');box(c,99,504,159,4,'#8ea2ff');dot(c,258,506,7,white);
-  box(c,97,538,226,1,border);
-  label(c,'スタイル',97,566,16,white,650);label(c,'⌃',301,568,18,dim);
-  label(c,'参照',97,610,14,dim,600);
-  c.save();c.setLineDash([4,4]);c.strokeStyle='#66666a';c.strokeRect(99,631,222,78);c.restore();
-  label(c,'参照画像   ×',221,670,14,white,600);
-  label(c,'効果',97,746,14,white,600);label(c,'すべて表示',323,746,13,'#9db0ff',500,'right');
-  box(c,97,770,226,36,'#3e4672',18);
-  label(c,'✦    '+styles[i],112,789,14,white,600);label(c,'×',299,789,18,white,500);
-  label(c,'カラーとトーン',97,854,14,white,600);label(c,'＋',299,854,17,white,600);
+  box(c,97,390,226,1,border);
+  txt('Visual intensity',97,416,white,550,13);txt('72',303,416,dim);
+  box(c,99,443,221,3,'#59595e');box(c,99,443,159,3,'#8ea2ff');dot(c,258,445,6,white);
+  box(c,97,474,226,1,border);txt('Composition',97,498,white,560,13.5);arrow(308,496);
+  box(c,97,523,226,1,border);
+  txt('Styles',97,550,white,560,13.5);points(c,[308,553,312,549,316,553],dim,1.2);
+  txt('Reference image',97,580,dim,450,12);
+  c.save();c.setLineDash([4,4]);c.strokeStyle='#66666a';c.strokeRect(99,599,222,76);c.restore();
+  txt('Replace',222,636,white,460,12);txt('×',298,636,dim,400,16);
+  txt('Strength',97,699,dim,450,12);box(c,174,697,148,3,'#59595e');box(c,174,697,90,3,'#8ea2ff');dot(c,264,699,5,white);
+  txt('Effects',97,741,white,560,13.5);txt('View all',278,741,'#a8b6ff',450,12);
+  box(c,97,762,226,31,'#3e4672',16);
+  txt('✦    '+style,111,778);txt('×',297,778,white,450,16);
+  box(c,97,816,226,1,border);txt('Color and tone',97,839,white,560,13);arrow(308,837);
+  box(c,97,861,226,1,border);txt('Lighting',97,883,white,560,13);arrow(308,881);
 }
-function compose(c:C,i:number,b:number){
+function compose(c:C,i:number,b:number,style=styles[i]!,prompt=prompts[i]!){
   const running=b>=3&&b<6.8;
   const v=ramp(b,3,6.8);
   c.fillStyle=gradient(c,398,750,1100,120);
-  c.beginPath();c.roundRect(400,743,1148,136,20);c.fill();
-  box(c,402,745,1144,132,'#262629',18);
-  const text=prompts[i]!.slice(0,round(prompts[i]!.length*ramp(b,0,2.6)));
-  label(c,text||'生成したい画像の説明を入力',429,785,23,text?white:dim,550);
-  if(b<2.7&&floor(b*5)%2===0)box(c,430+c.measureText(text).width,769,2,30,white);
-  label(c,'＋　追加　　　✦　'+styles[i]+'　 ×',429,842,15,dim,550);
-  label(c,'▭   16:9     ⌄       Firefly Image 4    ⌄',1344,843,15,dim,550,'right');
-  box(c,1365,812,159,52,running?'#434359':action,27);
-  label(c,running?'生成中　'+round(v*100)+'%':b>6.8?'✦   再生成':'✦   生成',1444,839,17,white,700,'center');
-  if(running){box(c,422,874,1100*v,4,'#a794ff',4);}
+  c.beginPath();c.roundRect(400,743,1148,136,18);c.fill();
+  box(c,401.5,744.5,1145,133,'#262629',17);
+  const text=prompt.slice(0,round(prompt.length*ramp(b,0,2.6)));
+  label(c,text||'Describe the image you want to generate',424,782,17,text?white:dim,440);
+  if(b<2.7&&floor(b*5)%2===0)box(c,425+c.measureText(text).width,771,1.5,22,white);
+  box(c,422,821,85,33,'#38383d',17);label(c,'+   Add',444,838,13,white,450);
+  box(c,516,821,178,33,'#38383d',17);label(c,'✦   '+style,531,838,12.5,white,450);
+  label(c,'×',670,838,15,dim);
+  label(c,'▭   16:9     ⌄       Image 4    ⌄',1367,838,13,dim,450,'right');
+  box(c,1390,817,138,42,running?'#434359':action,23);
+  label(c,running?'Generating  '+round(v*100)+'%':b>6.8?'✦   Generate again':'✦   Generate',1459,839,13.5,white,560,'center');
+  if(running)box(c,422,875,1100*v,3,'#a794ff',3);
 }
 
 function surface(w:number,h:number){
@@ -105,6 +116,32 @@ function surface(w:number,h:number){
 }
 const thumbs:C[]=[];
 let chrome:C|undefined, active=-1;
+export function nightGeneration(c:C,i:number,b:number,style:string,prompt:string,paint:(ctx:C)=>void){
+  const changed=active!==i+8;
+  if(changed){
+    active=i+8;
+    chrome??=surface(1600,900);
+    ui(chrome,i,style);
+  }
+  c.save();c.drawImage(chrome!.canvas,0,0);
+  compose(c,i,b*.5,style,prompt);
+  const open=ramp(b,24,29)-ramp(b,47,51);
+  const x=398*(1-open),y=77*(1-open),w=1152+448*open,h=w*9/16;
+  c.save();c.beginPath();c.roundRect(x,y,w,h,11*(1-open));c.clip();
+  c.save();c.translate(x,y);c.scale(w/960,w/960);
+  paint(c);
+  c.restore();
+  // Keep an unprinted reference chip outside the effect boundary.
+  if(changed)chrome!.drawImage(c.canvas,x,y,w,h,111,610,96,54);
+  applyArtwork(c,x,y,w,h);
+  c.restore();
+  if(changed&&open===0)c.drawImage(chrome!.canvas,111,610,96,54,111,610,96,54);
+  if(b<6.5){
+    const approach=ramp(b,0,5.9);
+    cursor(c,443+1004*approach,782+56*approach-42*sin(approach*Math.PI),b>5.79);
+  }
+  c.restore();
+}
 function prepare(i:number,a:RenderInput){
   if(active===i)return;
   active=i;
@@ -114,7 +151,7 @@ function prepare(i:number,a:RenderInput){
     d.save();d.scale(608/960,608/960);
     art[i]!(d,j,9.25,a);d.restore();
   }
-  chrome.drawImage(thumbs[(choice[i]!+2)%4]!.canvas,111,643,96,54);
+  chrome.drawImage(thumbs[(choice[i]!+2)%4]!.canvas,111,610,96,54);
 }
 const px=(j:number)=>394+586*(j%2);
 const py=(j:number)=>77+328*floor(j/2);
@@ -172,7 +209,7 @@ export function drawFireflyFile(c:C,i:number,b:number,a:RenderInput):void {
       c.strokeStyle='#a49aff';c.lineWidth=3;
       c.beginPath();c.roundRect(px(j)-3,py(j)-3,tw+6,th+6,13);c.stroke();
       box(c,px(j)+tw-126,py(j)+th-54,110,39,'#141415ed',21);
-      label(c,'✓　採用',px(j)+tw-71,py(j)+th-34,15,white,700,'center');
+      label(c,'✓   Select',px(j)+tw-71,py(j)+th-34,13,white,500,'center');
       const top=py(j)+(i===2?57:13);
       box(c,px(j)+tw-106,top,91,36,'#171719de',18);
       label(c,'♡　↓　⋯',px(j)+tw-60,top+18,17,white,700,'center');

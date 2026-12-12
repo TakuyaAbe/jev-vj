@@ -38,8 +38,8 @@ function selection(c: C, x: number, y: number, w: number, h: number) {
   c.strokeRect(x,y,w,h);
   for(let i=0; i<9; i++) if (i!==4) anchor(c,x+(i%3)*w/2,y+Math.floor(i/3)*h/2);
 }
-function hint(c: C, text: string, x: number, y: number, size = 17) {
-  c.font = '600 '+size+'px "Hiragino Sans", sans-serif';
+function hint(c: C, text: string, x: number, y: number, size = 13) {
+  c.font = '500 '+size+'px -apple-system, "Helvetica Neue", sans-serif';
   c.textAlign = 'center';
   c.textBaseline = 'middle';
   const width = c.measureText(text).width+26;
@@ -343,7 +343,7 @@ function arrange(c:C,b:number,a:RenderInput) {
       c.setLineDash([]);
     }
     cursor(c,39+u*1165-417*v,12+715*u-517*v,b<.88);
-    if(b>1.4)hint(c,b<3.8?'水平方向中央に整列':'垂直方向中央に整列',912,239);
+    if(b>1.4)hint(c,b<3.8?'Horizontal Align Center':'Vertical Align Center',912,239);
   }
 }
 
@@ -404,7 +404,7 @@ function blend(c:C,b:number,a:RenderInput) {
     const t=step(b,.37,1.27);
     line(c,'#467cfc',1,242,321,1006,423);
     anchor(c,242,321);anchor(c,1006,423);
-    if (b>1.61)hint(c,'ステップ数     '+(count-1),624,657,20);
+    if (b>1.61)hint(c,'Specified Steps    '+(count-1),624,657,14);
     cursor(c,242+t*764,321+t*102,b<.32||b>1.55&&b<2);
   }
 }
@@ -536,7 +536,7 @@ function booleanArt(c:C,b:number,a:RenderInput){
     }
     c.restore();
   }
-  hint(c,['合体','前面オブジェクトで型抜き','交差','中マド'][i]!,624,666,22);
+  hint(c,['Unite','Minus Front','Intersect','Exclude'][i]!,624,666,15);
 }
 
 const tools=[blossom,arrange,blend,outline,booleanArt];
@@ -545,3 +545,5 @@ export function vector(c:C,i:number,b:number,a:RenderInput):void {
   tools[i]!(c,b,a);
   c.restore();
 }
+
+export { doll as courtFigure };

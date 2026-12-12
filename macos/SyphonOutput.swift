@@ -102,6 +102,7 @@ final class SyphonOutput: NSObject, WKScriptMessageHandler {
     private var activity: NSObjectProtocol?
     private var state = Status.off
     private var busy = false
+    private var latest: String?
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "syphon", message.frameInfo.isMainFrame, let body = message.body as? String else { return }
@@ -110,13 +111,21 @@ final class SyphonOutput: NSObject, WKScriptMessageHandler {
         case "start": start()
         case "stop": stop()
         default:
-            guard let session, state == .ready, !busy else { return }
+            guard let session, state == .ready else { return }
+            // A cut can arrive while the previous Metal command is in flight.
+            // Keep only the newest waiting frame so the cut isn't discarded.
+            latest = body
+            guard !busy else { return }
             busy = true
             Task {
-                let ok = await session.publish(body)
                 guard self.session === session else { return }
+                while let frame = latest {
+                    latest = nil
+                    let ok = await session.publish(frame)
+                    guard self.session === session else { return }
+                    if !ok { finish(.error); return }
+                }
                 busy = false
-                if !ok { finish(.error) }
             }
         }
     }
@@ -128,6 +137,7 @@ final class SyphonOutput: NSObject, WKScriptMessageHandler {
         if status == .ready {
             startClock()
         } else {
+            latest = nil
             clock?.cancel()
             clock = nil
             if let activity { ProcessInfo.processInfo.endActivity(activity) }

@@ -19,7 +19,8 @@ vec4 noiseAt(vec2 p) {return texture(grain,p/512.)-.5;}
 // Neutral highlights favour pink, shadows favour blue. Preserve the warm
 // and cool hue contrast even when the source colours have equal value.
 vec2 separate(vec2 p) {
-  vec4 raw=texture(image,p/size);
+  vec2 bounds=vec2(textureSize(image,0));
+  vec4 raw=texture(image,clamp(p,vec2(.5),size-.5)/bounds);
   vec3 rgb=mix(vec3(1.),raw.rgb,raw.a);
   float k=clamp((.975-dot(rgb,vec3(.27,.61,.12)))*1.04,0.,1.);
   float chroma=rgb.r-dot(rgb.gb,vec2(.36,.64));
@@ -118,15 +119,13 @@ function gpu():Print|undefined {
   texture(gl.TEXTURE0,gl.CLAMP_TO_EDGE);
   sheet.addEventListener('webglcontextlost',e=>{ e.preventDefault(); print=software(); });
   sheet.addEventListener('webglcontextrestored',()=>{ print=undefined; });
-  let allocated=false;
+  // All documents fit inside the program frame. Keep the backing store and
+  // GPU texture across cuts, and draw into the active bottom-left rectangle.
+  sheet.width=1600;sheet.height=900;
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,sheet.width,sheet.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   return (source,pass,x,y,front,plate,bass)=>{
     const {width:w,height:h}=source;
-    if(!allocated || w!==sheet.width || h!==sheet.height) {
-      sheet.width=w; sheet.height=h;
-      gl.viewport(0,0,w,h);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-      allocated=true;
-    }
+    gl.viewport(0,0,w,h);
     gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,source);
     gl.uniform2f(size,w,h); gl.uniform1f(scale,Math.max(.66,Math.min(w/1248,h/744)));
     gl.uniform2f(reg,x,y); gl.uniform2f(plates,pass===2?0:1,pass===1?0:1);

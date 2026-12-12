@@ -1,0 +1,178 @@
+{
+  "set": "MacVJ · After Hours",
+  "beatTestSources": [
+    {
+      "artist": "Lars Behrenroth",
+      "mix": "Deeper Shades of House #947 · First hour",
+      "url": "https://www.deepershades.net/dsoh-shows/deeper-shades-of-house-947-guest-mix-by-kat-la-kat.html",
+      "tabAudio": [
+        "https://www.youtube.com/watch?v=564PBTUf4Gg&t=426s",
+        "https://www.youtube.com/watch?v=564PBTUf4Gg&t=1958s"
+      ]
+    },
+    {
+      "artist": "Tom Larson",
+      "mix": "Movement at Night Vol. 2",
+      "url": "https://www.mixotic.net/dj-sets/dub-techno-tech-house/298"
+    }
+  ],
+  "texts": [
+    {
+      "credit": "夏目漱石",
+      "work": "草枕",
+      "url": "https://ja.wikisource.org/wiki/草枕",
+      "excerpt": "山路を登りながら、こう考えた。",
+      "files": ["山路の初校", "山路を登りながら"]
+    },
+    {
+      "credit": "宮沢賢治",
+      "work": "ポラーノの広場",
+      "url": "https://www.aozora.gr.jp/cards/000081/files/1935_19925.html",
+      "excerpt": "あのイーハトーヴォのすきとおった風、夏でも底に冷たさをもつ青いそら、",
+      "files": ["イーハトーヴォ便り", "イーハトーヴォの風"]
+    }
+  ],
+  "references": [
+    {
+      "archive": "東京TDC賞 2026",
+      "credit": "畔上陽一",
+      "work": "cosmo-typesetting automaton",
+      "url": "https://tokyotypedirectorsclub.org/award/2026_tdc_01/",
+      "reference": "粒子の結合",
+      "edition": "散らし活字",
+      "operation": "二版の散開と再集合"
+    },
+    {
+      "archive": "東京TDC賞 2026",
+      "credit": "香本正樹・佐藤友莉",
+      "work": "Calendar (2025: Pulled Thread)",
+      "url": "https://tokyotypedirectorsclub.org/award/2026_tdc_06/",
+      "reference": "刺繍のサンプラー",
+      "edition": "三月の抜き糸",
+      "operation": "直交するインクの糸と抜き文字"
+    },
+    {
+      "archive": "東京TDC賞 2026",
+      "credit": "勝本雄一朗",
+      "work": "Sasu 28",
+      "url": "https://tokyotypedirectorsclub.org/award/2026_tdc_03/",
+      "reference": "視点による点と線の往復",
+      "edition": "針の林",
+      "operation": "針の角度と影"
+    },
+    {
+      "archive": "東京TDC賞 2026",
+      "credit": "西塚涼子・Frank Grießhammer",
+      "work": "百千鳥",
+      "url": "https://tokyotypedirectorsclub.org/award/2026_type/",
+      "reference": "字形の縦横比",
+      "edition": "一坪の空",
+      "operation": "版面の占有面積"
+    },
+    {
+      "archive": "東京TDC賞 2026",
+      "credit": "OK-RM (Oliver Knight and Rory McGrath)",
+      "work": "A Meaningful Order",
+      "url": "https://tokyotypedirectorsclub.org/award/2026_book/",
+      "reference": "内容と物理仕様の連動",
+      "edition": "袋綴じの春",
+      "operation": "物語と折り目の連動"
+    },
+    {
+      "archive": "東京TDC賞 2025",
+      "credit": "Underware",
+      "work": "Flux (a paradimensional typeface)",
+      "url": "https://tokyotypedirectorsclub.org/news/tdcday2025_youtube/",
+      "reference": "時間と字形",
+      "edition": "水の校正",
+      "operation": "写植の露光と反転"
+    },
+    {
+      "archive": "Codrops 2026",
+      "credit": "Andrea Aurelio Napoli",
+      "work": "Au-rel.io",
+      "url": "https://tympanus.net/codrops/2026/11/09/au-rel-io/",
+      "reference": "可変グリッド",
+      "edition": "午前零時の発車標",
+      "operation": "反転する発車標の桁"
+    },
+    {
+      "archive": "Codrops 2025",
+      "credit": "OFF+BRAND",
+      "work": "Aether 1",
+      "url": "https://tympanus.net/codrops/2025/08/06/building-aether-1-sound-without-boundaries/",
+      "reference": "音の可視化",
+      "edition": "群青の魚群.mov",
+      "operation": "低音による魚群の転回"
+    },
+    {
+      "archive": "Codrops 2026",
+      "credit": "Tomasz Szmajda",
+      "work": "itomdev",
+      "url": "https://tympanus.net/codrops/2026/06/11/sketching-the-impossible-a-3d-portfolio-built-without-a-single-3d-model/",
+      "reference": "平面による回廊",
+      "edition": "映写機の胃",
+      "operation": "フィルムゲートの奥行き"
+    },
+    {
+      "archive": "Universal Everything",
+      "credit": "Universal Everything",
+      "work": "Kinfolk",
+      "url": "https://www.universaleverything.com/art/kinfolk",
+      "reference": "身体と繊維の動き",
+      "edition": "振子桜",
+      "operation": "振り子の位相と桜の列"
+    },
+    {
+      "archive": "FIELD.IO",
+      "credit": "FIELD.IO",
+      "work": "Generative Surface",
+      "url": "https://field.io/work/nike-generative-surface",
+      "reference": "可変格子",
+      "edition": "段飾りの地図",
+      "operation": "七段の地形"
+    }
+  ],
+  "timing": [
+    {
+      "source": "VIDVOX",
+      "page": "VDMX Plugins",
+      "url": "https://docs.vidvox.net/vdmx/vdmx_plugins.html",
+      "concepts": [
+        "Clock",
+        "Audio Analysis",
+        "Quantized Trigger"
+      ]
+    },
+    {
+      "source": "Derivative",
+      "page": "Beat CHOP",
+      "url": "https://docs.derivative.ca/Beat_CHOP",
+      "concepts": [
+        "Beat ramp",
+        "Pulse",
+        "Counter"
+      ]
+    },
+    {
+      "source": "Resolume",
+      "page": "BPM",
+      "url": "https://resolume.com/support/en/bpm",
+      "concepts": [
+        "Tap",
+        "Resync",
+        "BPM Sync"
+      ]
+    }
+  ],
+  "context": [
+    {
+      "name": "JAGDA新人賞2026 選考経緯",
+      "url": "https://www.jagda.or.jp/news/10094/"
+    },
+    {
+      "name": "東京TDC賞2026 受賞一覧",
+      "url": "https://tokyotypedirectorsclub.org/news/tdc2026-results/"
+    }
+  ]
+}

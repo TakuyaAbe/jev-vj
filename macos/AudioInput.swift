@@ -111,26 +111,26 @@ private final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDeleg
         dispatchPrecondition(condition: .onQueue(queue))
         let selected = id.isEmpty || id == "default" ? AVCaptureDevice.default(for: .audio) : AVCaptureDevice(uniqueID: id)
         guard let device = selected, device.isConnected, device.hasMediaType(.audio) else {
-            fail("選択した入力機器が見つかりません。接続をご確認ください。")
+            fail("Audio device disconnected.")
             return
         }
         do {
             let source = try AVCaptureDeviceInput(device: device)
-            guard session.canAddInput(source) else { fail("この入力機器を使用できません。"); return }
+            guard session.canAddInput(source) else { fail("Input unavailable."); return }
             session.addInput(source)
             output.audioSettings = [
                 AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32,
                 AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
                 AVLinearPCMIsNonInterleaved: false
             ]
-            guard session.canAddOutput(output) else { fail("入力音声を解析できません。"); return }
+            guard session.canAddOutput(output) else { fail("Audio analysis unavailable."); return }
             session.addOutput(output)
             output.setSampleBufferDelegate(self, queue: queue)
-            watch(AVCaptureSession.runtimeErrorNotification, object: session, "入力音声を取得できませんでした。")
-            watch(AVCaptureSession.wasInterruptedNotification, object: session, "音声入力が中断されました。")
-            watch(AVCaptureDevice.wasDisconnectedNotification, object: device, "入力機器が取り外されました。")
+            watch(AVCaptureSession.runtimeErrorNotification, object: session, "No audio data.")
+            watch(AVCaptureSession.wasInterruptedNotification, object: session, "Audio input interrupted.")
+            watch(AVCaptureDevice.wasDisconnectedNotification, object: device, "Audio input disconnected.")
             session.startRunning()
-            guard session.isRunning else { fail("音声入力を開始できませんでした。"); return }
+            guard session.isRunning else { fail("Could not start audio input."); return }
             send(.started(device.localizedName))
         } catch { fail(error.localizedDescription) }
     }
@@ -161,7 +161,7 @@ private final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDeleg
               format.mBitsPerChannel == 32, format.mChannelsPerFrame > 0,
               format.mBytesPerFrame == format.mChannelsPerFrame * 4, format.mSampleRate > 0,
               let data = CMSampleBufferGetDataBuffer(buffer) else {
-            fail("音声入力の形式に対応していません。")
+            fail("Unsupported audio format.")
             return
         }
         let channels = Int(format.mChannelsPerFrame)
@@ -215,7 +215,7 @@ final class AudioInput: NSObject, WKScriptMessageHandler {
                 let allowed = await AVCaptureDevice.requestAccess(for: .audio)
                 guard let self, self.generation == ticket else { return }
                 guard allowed else {
-                    self.post("error", "システム設定の「プライバシーとセキュリティ」→「マイク」で MacVJ を許可してください。")
+                    self.post("error", "Allow MacVJ in System Settings → Privacy & Security → Microphone.")
                     return
                 }
                 let source = Capture(queue: queue) { [weak self] event in
