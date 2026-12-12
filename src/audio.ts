@@ -86,8 +86,9 @@ export class AudioEngine {
     if (this.ctx.state !== 'running') await this.ctx.resume();
   }
 
-  async playBuffer(buffer: AudioBuffer, kind: SourceKind, offset = 0): Promise<void> {
+  async playBuffer(buffer: AudioBuffer, kind: SourceKind, offset = 0, signal?: AbortSignal): Promise<void> {
     await this.resume();
+    if (signal?.aborted) return;
     this.stop();
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
@@ -116,14 +117,16 @@ export class AudioEngine {
     await this.playBuffer(this.buffer, this.kind, sec);
   }
 
-  async playFile(file: File): Promise<void> {
+  async playFile(file: File, signal?: AbortSignal): Promise<void> {
     const data = await file.arrayBuffer();
+    if (signal?.aborted) return;
     const buffer = await this.ctx.decodeAudioData(data);
-    await this.playBuffer(buffer, 'file');
+    await this.playBuffer(buffer, 'file', 0, signal);
   }
 
-  async startMic(deviceId?: string): Promise<void> {
+  async startMic(deviceId?: string, signal?: AbortSignal): Promise<void> {
     await this.resume();
+    if (signal?.aborted) return;
     this.stop();
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -133,6 +136,11 @@ export class AudioEngine {
         autoGainControl: false,
       },
     });
+    // A permission prompt may outlive the cue that requested the device.
+    if (signal?.aborted) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
     this.attachStream(stream, 'mic');
   }
 

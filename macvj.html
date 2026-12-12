@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MacVJ</title>
+</head>
+<body>
+  <canvas id="program" width="1600" height="900" aria-label="MacVJ 映像"></canvas>
+  <section id="deck" aria-label="ライブ操作">
+    <header>
+      <strong><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff735d" d="M18 1c5 0 6 5 5 10 5-5 11-2 11 3 0 4-4 6-8 6 6 3 5 10 1 12-4 2-8-2-9-7-1 5-5 9-9 7-4-2-5-9 1-12-4 0-8-2-8-6 0-5 6-8 11-3-1-5 0-10 5-10Z"/><path fill="#2b2239" d="M15 13L24 18L15 23Z"/></svg>MacVJ</strong>
+      <span id="now"></span>
+      <button id="tap" title="タップテンポ P"><kbd>P</kbd> <span id="tempo">128</span> BPM</button>
+      <button id="auto" hidden><kbd>O</kbd> 自動</button>
+      <button id="pause"><kbd>␣</kbd> <span id="hold">一時停止</span></button>
+      <button id="full" title="全画面 F"><kbd>F</kbd> 全画面</button>
+      <button id="hide">隠す <kbd>H</kbd></button>
+    </header>
+    <div class="transport"><i id="playhead"></i></div>
+    <nav id="banks" aria-label="ソフト切り替え"></nav>
+    <div id="cues" aria-label="ファイル"></div>
+    <div id="camera" aria-label="Lightroom 撮影" hidden>
+      <button id="imageOpen">写真を開く</button>
+      <input id="photoFile" type="file" accept="image/*" hidden>
+      <select id="lens" aria-label="カメラ"><option value="">既定のカメラ</option></select>
+      <button id="webcam"><kbd>[</kbd> <span id="cameraAction">カメラ開始</span></button>
+      <button id="shutter" title="加工前の写真をJPEGで保存し、現像画面に固定"><kbd>]</kbd> 撮影・保存</button>
+      <button id="resumeLive">ライブに戻る</button>
+      <button id="movie" title="加工前の映像を音声なしで録画"><kbd>\</kbd> <span id="rec">録画</span></button>
+      <button id="resetPhoto">作例に戻す</button>
+    </div>
+    <div class="rack" id="tools" aria-label="ツール"></div>
+    <div class="rack" id="fx"></div>
+    <div class="rack" id="plates" aria-label="リソグラフ分版" hidden></div>
+    <footer>
+      <button id="listen"><kbd>L</kbd> 音源</button>
+      <span id="status">音源なし</span>
+      <div id="meter" title="低音・中音・高音"><i></i><i></i><i></i></div>
+      <button id="mute"><kbd>M</kbd> 消音</button>
+      <button id="stop">停止</button>
+      <span class="spacer"></span>
+      <button id="out"><kbd>V</kbd> <span id="outputName"></span></button>
+    </footer>
+    <div id="sources" hidden>
+      <button id="demo">デモ 128 BPM</button>
+      <button id="open">音声ファイル</button>
+      <input id="file" type="file" accept="audio/*" hidden>
+      <select id="device" aria-label="外部入力デバイス"><option value="">既定の入力</option></select>
+      <button id="start">外部入力を開始</button>
+      <button id="refresh" title="機器を再取得">更新</button>
+    </div>
+    <div id="message" role="status" hidden></div>
+  </section>
+  <button id="reveal" hidden>操作 <kbd>H</kbd></button>
+  <script type="module" src="/src/macvj/main.ts"></script>
+</body>
+</html>

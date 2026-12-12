@@ -100,6 +100,6 @@ function spotifyNowPlaying(): Plugin {
 export default defineConfig({
   plugins: [jevProxy(), spotifyNowPlaying()],
   resolve: { dedupe: ['three'] },
-  build: { rollupOptions: { input: { main: 'index.html', kv: 'kv.html' } } },
+  build: { rollupOptions: { input: { main: 'index.html', kv: 'kv.html', macvj: 'macvj.html' } } },
   server: { host: '127.0.0.1', fs: { allow: ['.', process.env.HOME ?? '/'] } },
 });

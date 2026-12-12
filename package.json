@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5183 --strictPort",
+    "macvj:html": "node macos/bundle.mjs",
+    "macvj": "npm run macvj:html && sh macos/build.sh",
     "build": "tsc --noEmit && tsc --noEmit -p worker && vite build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
     "deploy": "npm run build && XDG_CONFIG_HOME=\"$PWD/.cf\" wrangler deploy",
