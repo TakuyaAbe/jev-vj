@@ -347,6 +347,8 @@ const cbs: UiCallbacks = {
     return { main: logo.jp, sub: logo.en, subAbove: logo.subAbove };
   },
   selectScene(id) {
+    // Cue even a rapid re-strike from the beginning.
+    SCENES.find(sc => sc.id === id && ['nyuko','macvj','files','club','studioFiles','pizzaFiles'].includes(sc.group))?.reset?.();
     director.manualSelect(id, lastBeat.bar);
   },
   setSceneEnabled(id, on) {
@@ -460,8 +462,14 @@ const cbs: UiCallbacks = {
   },
 };
 // A set link previews its own key order without overwriting the VJ's saved layout.
-const preview = PACKS.get(new URLSearchParams(location.search).get('set') ?? '');
+const setName = new URLSearchParams(location.search).get('set') ?? '';
+const preview = PACKS.get(setName);
 const ui = new Ui(cbs, !!preview);
+// Let the 32-bar piece finish. Only this preview starts in manual mode.
+if (['nyuko','macvj','files','club','studioFiles','pizzaFiles','printFiles','screenFiles'].includes(setName)) {
+  director.state.paused = true;
+  ui.setJevPaused(true);
+}
 // remembered panel settings (the controls already show them)
 director.state.intervalBars = settings.intervalBars;
 director.state.magiMode = settings.magiMode;
@@ -564,7 +572,7 @@ window.addEventListener('keydown', (e) => {
   const k = SCENE_KEYS.indexOf(e.key);
   if (k >= 0 && !e.metaKey && !e.ctrlKey && !e.altKey) {
     const sc = SCENES[k];
-    if (sc && !sc.error) director.manualSelect(sc.id, lastBeat.bar);
+    if (sc && !sc.error) cbs.selectScene(sc.id);
   }
   if (e.key === 'l') {
     if (director.state.logo.active) director.hideLogo(lastBeat.bar);

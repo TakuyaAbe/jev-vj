@@ -23,6 +23,14 @@ const SYNTH_NOTE = 'その場で合成するテクノ。intro → build → drop
 export type EffectMode = 'off' | 'on' | 'auto' | 'beat' | 'jev';
 
 export const GROUP_LABELS: Record<string, string> = {
+  club: 'OKACHI DOMINO CLUB',
+  studioFiles: 'Meet〜Lightroom',
+  pizzaFiles: '菱餅ピザ',
+  files: '春の制作室',
+  printFiles: 'Finder〜InDesign',
+  screenFiles: 'Figma〜RISO',
+  macvj: 'MacVJ',
+  nyuko: '入稿前夜',
   encore: '春の三景',
   spring: '春の20作',
   meme: 'MeMe 2024',
@@ -296,11 +304,7 @@ export class Ui {
     const askBtn = el('button', '', 'Ask now');
     askBtn.onclick = () => cb.askNow();
     this.pauseBtn = el('button', '', 'Pause Jev');
-    this.pauseBtn.onclick = () => {
-      const paused = cb.togglePause();
-      this.pauseBtn.textContent = paused ? 'Resume Jev' : 'Pause Jev';
-      this.pauseBtn.classList.toggle('on', paused);
-    };
+    this.pauseBtn.onclick = () => this.setJevPaused(cb.togglePause());
     row2.append(sel, askBtn, this.pauseBtn);
     const row3 = el('div', 'row');
     const magiLabel = el('label', 'row hint');
@@ -598,6 +602,11 @@ export class Ui {
   }
 
   private durationSec = 0;
+
+  setJevPaused(paused: boolean): void {
+    this.pauseBtn.textContent = paused ? 'Resume Jev' : 'Pause Jev';
+    this.pauseBtn.classList.toggle('on', paused);
+  }
 
   setScenes(scenes: Scene[]): void {
     this.presetRow.replaceChildren();
