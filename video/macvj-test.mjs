@@ -20,7 +20,7 @@ try {
   for(const [i,extra] of [3,5,5,5,3,3,0,0,0,0,0,0,0].entries()){
     await press('1234567890-='[i]??'Enter')
     assert.equal(await cue(),(i+1)+'-1')
-    assert.equal(await p.locator('#cues button').count(),6)
+    assert.equal(await p.locator('#cues button').count(),8)
     assert.equal(await p.locator('#tools button').count(),extra)
     for(let j=0;j<5+extra;j++){
       await press((j>=5?'Shift+':'')+'qwert'[j%5])
@@ -29,9 +29,11 @@ try {
     }
     await press('ArrowRight')
     assert.equal(await cue(),(i+1)+'-1')
-    await press('c')
-    await next()
-    assert.equal(await cue(),(i+1)+'-11')
+    for(const [index,key] of ['c',',','.'].entries()){
+      await press(key)
+      await next()
+      assert.equal(await cue(),(i+1)+'-'+(11+index))
+    }
   }
   await press('Backspace')
   assert.equal(await cue(),'0-1')
@@ -64,7 +66,13 @@ try {
   await press('2')
   await next()
   await press('Space')
+  const night=await pixels()
+  await press(';')
+  await next()
   const pink=await pixels()
+  assert.equal(night.menu,pink.menu)
+  assert.equal(night.panel,pink.panel)
+  assert.notEqual(night.art,pink.art)
   await press('u')
   await next()
   const plain=await pixels()
@@ -75,7 +83,7 @@ try {
   for(const k of ['8','9','0','-','=','1','3','4','5','6','7','Enter','c','Backspace','2','Shift+w']){
     await press(k)
     assert.equal(await p.locator('#fx [data-key].on').count(),5,k)
-    assert.match(await p.locator('#plates .on').innerText(),/ピンク/)
+    assert.match(await p.locator('#plates .on').innerText(),/Pink/)
   }
   await press('8')
   await press('x')
@@ -133,7 +141,7 @@ try {
   assert.equal(await clean.locator('button').count(),0)
   await press('v')
   await press('Space')
-  console.log('102 cues, effects, blackout during freeze and clean output OK')
+  console.log('128 cues, effects, blackout during freeze and clean output OK')
 
   // The Lightroom deck alone may start a camera. Check both downloads,
   // keep a still on the light table, and stop the camera on a bank change.
@@ -148,21 +156,31 @@ try {
       return s
     }
   })
-  await press('[')
+  await next()
+  await press('Space')
+  const sample=await pixels()
+  await p.click('#webcam')
   await p.waitForFunction(()=>!document.getElementById('shutter').disabled)
+  await next()
+  assert.equal(await p.textContent('#cameraState'),'Live')
+  assert.equal(await p.textContent('#hold'),'Pause')
+  assert.notEqual(sample.art,(await pixels()).art)
   assert.equal(await p.evaluate(()=>window.cameraTest.getAudioTracks().length),0)
   const still=p.waitForEvent('download')
   await press(']')
   const jpeg=await still
   assert.match(jpeg.suggestedFilename(),/\.jpg$/)
   assert(await p.isVisible('#resumeLive'))
-  await press('w')
-  assert(await p.isVisible('#resumeLive'))
+  for(const key of ['w',',','.']){
+    await press(key)
+    await next()
+    assert(await p.isVisible('#resumeLive'))
+  }
   await p.click('#resumeLive')
   const film=p.waitForEvent('download')
   await press('Backslash')
   await p.waitForTimeout(600)
-  assert.equal(await p.textContent('#rec'),'録画停止')
+  assert.equal(await p.textContent('#rec'),'Stop Recording')
   await press('9')
   assert.equal(await p.evaluate(()=>window.cameraTest.getVideoTracks()[0].readyState),'ended')
   assert(await p.isHidden('#camera'))
@@ -188,7 +206,7 @@ try {
   await signal()
   assert(await p.isDisabled('#mute'))
   await p.click('#stop')
-  assert.equal(await p.textContent('#status'),'音源なし')
+  assert.equal(await p.textContent('#status'),'No input')
   // Stop before permission resolves. The old track must not come back.
   await p.evaluate(()=>{
     const media = navigator.mediaDevices
@@ -205,7 +223,7 @@ try {
   await p.click('#stop')
   await p.evaluate(()=>window.completeRequest())
   await p.waitForFunction(()=>window.lateTrack?.readyState==='ended')
-  assert.equal(await p.textContent('#status'),'音源なし')
+  assert.equal(await p.textContent('#status'),'No input')
   await p.click('#demo')
   await signal()
   await press('m')
@@ -224,7 +242,32 @@ try {
   await press('=')
   await p.click('#webcam')
   assert.equal(await p.evaluate(()=>window.requests.at(-1)),'start:')
-  await p.evaluate(()=>window.macvjCamera('frame',document.querySelector('canvas').toDataURL('image/jpeg').split(',')[1]))
+  const event=(kind,value)=>p.evaluate(([k,v])=>window.macvjCamera(k,v),[kind,value])
+  await event('state','permission')
+  assert.match(await p.textContent('#cameraState'),/prompt/)
+  await event('state','denied')
+  assert(await p.isVisible('#cameraSettings'))
+  assert(await p.isDisabled('#shutter'))
+  await p.click('#cameraSettings')
+  assert.equal(await p.evaluate(()=>window.requests.at(-1)),'settings')
+  await p.click('#webcam')
+  await event('state','connecting')
+  assert.match(await p.textContent('#cameraState'),/Waiting for video/)
+  await event('frame','incomplete')
+  assert.match(await p.textContent('#cameraState'),/Invalid camera/)
+  await p.click('#webcam')
+  const frame=await p.evaluate(()=>{
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d')
+    g.fillStyle='red'
+    g.fillRect(0,0,300,150)
+    return canvas.toDataURL('image/jpeg').split(',')[1]
+  })
+  await event('frame',frame)
+  await next()
+  assert.equal(await p.textContent('#cameraState'),'Live')
+  const [red,green,blue]=await rgb(p)
+  assert(red>green+60&&red>blue+60)
+  console.log('Camera consent, settings, decode error, retry and red test card OK')
   await press(']')
   assert.match(await p.evaluate(()=>window.requests.at(-1).slice(0,10)),/^save:\/9j/)
   await press('1')
@@ -243,7 +286,7 @@ try {
     window.macvjInput('frame',{bass:.8,sub:.7,mid:.5,high:.3,energy:.4})
   })
   await signal()
-  await p.waitForFunction(()=>document.getElementById('message').textContent.includes('音声データ'))
+  await p.waitForFunction(()=>document.getElementById('message').textContent.includes('No audio signal'))
   assert.equal(await p.evaluate(()=>window.requests.at(-1)),'stop')
   assert.deepEqual(errors,[])
   console.log('Native device selection, disconnect and capture timeout OK')

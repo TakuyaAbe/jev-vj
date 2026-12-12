@@ -1,13 +1,11 @@
 import './style.css';
-import { sets,drawFile,highlights,looseLines,clubCut,clubStart } from '../plugins/nyuko/catalog';
-import { effects,inks,Rack,setFilters } from './filters';
-import { macCues, nyukoCues } from '../plugins/nyuko/scores';
+import { sets,drawFile,highlights,looseLines,seriesCut,clubStart,series,fileCount } from '../plugins/nyuko/catalog';
+import { effects,inks,Rack,setFilters,type Grade } from './filters';
 import { drawMac } from '../plugins/nyuko/mac-show';
 import { draw } from '../plugins/nyuko/show';
 import { home, apps, dockX, files } from '../plugins/nyuko/desktop';
 import type { RenderInput } from '../types';
 import { get,native,setupSound,readSound,notice } from './sound';
-import { club,clubNames } from '../plugins/nyuko/club';
 import { setupCamera } from './camera';
 import { output } from './output';
 
@@ -22,27 +20,39 @@ setupSound();
 // Bank numbers are physical positions. Within every bank the top row of
 // letter keys cues an action. Pressing the same key again is a hard cut.
 const letters='QWERT';
-const mixes=[
-  ['春の制作室','新作の8画面を32小節で'],
-  ['MacVJ','Finderからレンダー完了まで'],
-  ['入稿前夜','切り抜きから入稿まで'],
-  ['線と落書き','へにゃ線と崩した組版を巡る8画面'],
-  ['全72ファイル','12アプリと菱餅ピザを4小節ずつ巡回'],
-] as const;
-const banks=[...sets,mixes];
+const mixes=['Spring Studio','MacVJ','Press Night','Loose Lines','All '+fileCount];
 const show=sets.length, pressBank=7, lr=11, special=10;
-const names=['Finder','Ps','Ai','Id','Figma','Ae','Blender','RISO','Meet','写植','Firefly','Lr','通し'];
+const names=[...apps.slice(0,12),'Mix'];
+const labels=[
+  ['Preview','Tags','Send Files','Columns','Night Tide'],
+  ['Shadows','First Light','Dew','Orbit','Halftone Eye'],
+  ['Ink Dog','Summit','Calendar','Tea Box','Eye Contact'],
+  ['Water','Wrapping','Vessel','Lexicon','Dance'],
+  ['Turntable','Last Train','Inn','Button','Master'],
+  ['Night Train','Fold','Matte','Spectrum','Rotoscope'],
+  ['Braid','Celadon','Spiral','Silk','Metal Bloom'],
+  ['Peach','Mochi','Moiré','Zine','Bass Press'],
+  ['Gallery','Present','Reactions','Mute','Raise Hand'],
+  ['Matrix','Lens','Darkroom','Minamimon','Specimen'],
+  ['Glass','UFO','Cat Paws','Chrome','Abyss'],
+  ['Bleach','Sakura','Red Filter','Light Leak','Solarize'],
+  mixes,
+];
 const tools=[
-  macCues.slice(1,4),nyukoCues.slice(1,6),nyukoCues.slice(6,11),nyukoCues.slice(11,16),
-  macCues.slice(4,7),macCues.slice(7,10),
+  ['Nested Folders','Clean Up','Empty Trash'],
+  ['Duplicate','Marquee','Transparency','Visibility','History'],
+  ['Direct Select','Align','Blend','Outline','Pathfinder'],
+  ['Overset','Tracking','Baseline Grid','Spreads','Preflight'],
+  ['Multiplayer','Auto Layout','Prototype'],
+  ['Keyframes','Easy Ease','Render Queue'],
 ];
 let bank=-1, slot=0, paused=false, phase=0, elapsed=0, fxBeat=0;
 let hover=-1, selected=-1, manual=0, lastTap=-1;
 let taps:number[]=[];
 let black=false,individual=false,dirty=true;
-const common=new Rack(), racks=Array.from({length:banks.length+1},()=>new Rack());
+const common=new Rack(), racks=Array.from({length:labels.length+1},()=>new Rack());
 const current=()=>individual?racks[bank+1]!:common;
-const camera=setupCamera(()=>cue(lr,bank===lr&&slot<5?slot:0),()=>{dirty=true});
+const camera=setupCamera(()=>cue(lr,bank===lr&&slot!==special?slot:0),()=>{dirty=true},()=>{if(paused)get('pause').click()});
 const deck=get('deck'), reveal=get('reveal');
 const button=(key:string,title:string,act:()=>void)=>{
   const el=document.createElement('button'),cap=document.createElement('kbd');
@@ -51,12 +61,13 @@ const button=(key:string,title:string,act:()=>void)=>{
 };
 const selectors=names.map((name,i)=>{
   const el=button('1234567890-=↵'[i]!,name,()=>cue(i));
-  el.title=i===show?'通し演奏':apps[i]!;get('banks').append(el);return el;
+  el.title=i===show?'Mixes':apps[i]!;get('banks').append(el);return el;
 });
 function cue(n:number,k=0) {
   const folder=Math.max(n,0);
-  const ids=k<5?banks[folder]:tools[folder];
-  const title=k===special?(n===show?club:clubNames[folder]):ids?.[k%5]?.[0];
+  const collection=series[k-special];
+  const title=collection?(n===show?collection.title:collection.files[folder]):
+    k<5?(n===show?mixes[k]:sets[folder]?.[k]?.[0]):tools[folder]?.[k-5];
   if(!title)return;
   camera.show(n===lr&&k!==special);
   const enteringPress=n===pressBank&&bank!==n;
@@ -65,30 +76,36 @@ function cue(n:number,k=0) {
   // the press must still respect an explicit U-off or X.
   if(enteringPress&&!individual)common.active.add('U');
   document.body.classList.toggle('performing',n>=0);
-  get('hold').textContent='一時停止';
+  get('hold').textContent='Pause';
   selectors.forEach((el,j)=>el.classList.toggle('on',j===n));
   const row=(secondary:boolean)=>{
-    const options=secondary?tools[folder]:banks[folder];
-    return (options??[]).map(([name,description],j)=>{
+    const options=secondary?tools[folder]:labels[folder];
+    return (options??[]).map((name,j)=>{
       const index=(secondary?5:0)+j;
       const b=button((secondary?'⇧':'')+letters[j]!,name,()=>cue(folder,index));
-      b.title=description;b.classList.toggle('on',index===k&&n>=0);
+      b.title=secondary?name:sets[folder]?.[j]?.[0]??name;b.classList.toggle('on',index===k&&n>=0);
       return b;
     });
   };
-  const pizzaBank=n<0?show:n;
-  const pizza=button('C',pizzaBank===show?'ピザ全12作':clubNames[folder]!,()=>cue(pizzaBank,special));
-  pizza.id='club';pizza.title=club;pizza.classList.toggle('on',k===special);
-  get('cues').replaceChildren(...row(false),pizza);
+  const extra=series.map(({key,id,label,title},i)=>{
+    const b=button(key,label,()=>cue(n<0?show:n,special+i));
+    b.id=id;b.title=title;b.classList.toggle('on',k===special+i);
+    return b;
+  });
+  get('cues').replaceChildren(...row(false),...extra);
   get('tools').replaceChildren(...row(true));
   get('tools').hidden=n<0||!tools[n];
-  get('now').textContent=n<0?'デスクトップ':(n===show?'通し演奏':apps[n])+'   /   '+title;
+  get('now').textContent=n<0?'Desktop':(n===show?'Mix':apps[n])+'   /   '+title;
   screen.dataset.cue=String(n+1)+'-'+String(k+1);
   refreshFX();
 }
 const rack=get('fx');
-const scope=button('Z','共通',()=>{individual=!individual;refreshFX()});
-scope.title='共通ならアプリを切り替えても効果を継続。個別ならアプリごとに記憶';
+let night=true;
+const lighting=button(';','Night',()=>{night=!night;refreshFX()});
+lighting.title='Night palette / original artwork';
+rack.append(lighting);
+const scope=button('Z','Global',()=>{individual=!individual;refreshFX()});
+scope.title='Keep effects across apps or recall settings per app';
 rack.append(scope);
 const switches=effects.map(([key,title])=>{
   const b=button(key,title,()=>{current().toggle(key);refreshFX()});
@@ -104,13 +121,15 @@ const plates=inks.map(([key,title],i)=>{
   get('plates').append(b);return b;
 });
 function clearEffects(){current().reset();black=false;refreshFX()}
-const cut=button('B','暗転',()=>{black=!black;refreshFX()});
-rack.append(cut,button('X','解除',clearEffects),button('⌫','デスクトップ',()=>cue(-1)));
+const cut=button('B','Blackout',()=>{black=!black;refreshFX()});
+rack.append(cut,button('X','Clear',clearEffects),button('⌫','Desktop',()=>cue(-1)));
 function refreshFX(){
   const r=current();
   dirty=true;
-  scope.lastChild!.textContent=individual?' 個別':' 共通';
+  scope.lastChild!.textContent=individual?' Per App':' Global';
   scope.classList.toggle('on',individual);
+  lighting.classList.toggle('on',night);
+  lighting.setAttribute('aria-pressed',String(night));
   switches.forEach((el,j)=>{
     const [key,title]=effects[j]!;
     const builtIn=key==='U'&&bank===pressBank&&individual;
@@ -120,8 +139,8 @@ function refreshFX(){
     el.setAttribute('aria-pressed',String(active));
     if(key==='U'){
       const carry=bank===pressBank&&!individual;
-      el.lastChild!.textContent=carry?' リソ継続':' '+title;
-      el.title=carry?'次のアプリにもリソをかける。オフでもこの原稿は二色刷り':'編集面にリソをかける';
+      el.lastChild!.textContent=carry?' Ink Hold':' '+title;
+      el.title=carry?'Keep print FX on the next app':'Apply two inks to artwork';
     }
   });
   cut.classList.toggle('on',black);
@@ -135,14 +154,14 @@ function toggleDeck(show=deck.hidden){
 get('hide').onclick=()=>toggleDeck(false);
 reveal.onclick=()=>toggleDeck(true);
 get('pause').onclick=()=>{
-  paused=!paused; get('hold').textContent=paused?'再生':'一時停止';
+  paused=!paused; get('hold').textContent=paused?'Play':'Pause';
 };
 get('full').onclick=async()=>{
   if(native?.fullscreen) return native.fullscreen.postMessage('');
   try {
     if(document.fullscreenElement) await document.exitFullscreen();
     else await document.documentElement.requestFullscreen();
-  } catch {notice('このブラウザで全画面表示を開始できません。')}
+  } catch {notice('Full screen unavailable.')}
 };
 get('tap').onclick=()=>{
   const at=performance.now(),dt=at-lastTap;
@@ -159,7 +178,7 @@ function autoTempo(){manual=0;taps=[];lastTap=-1;get('tap').classList.remove('on
 get('auto').onclick=autoTempo;
 get('tap').ondblclick=e=>e.preventDefault();
 get('tap').oncontextmenu=e=>{e.preventDefault();autoTempo()};
-get('tap').title='P でタップ、O で自動テンポに戻す';
+get('tap').title='P to tap, O for auto tempo';
 window.addEventListener('keydown',e=>{
   if(e.metaKey||e.altKey||e.ctrlKey||e.isComposing)return;
   if(e.target instanceof HTMLSelectElement && !['Escape','Tab'].includes(e.key))return;
@@ -168,6 +187,7 @@ window.addEventListener('keydown',e=>{
   }
   if(e.repeat)return;
   const key=e.code.replace(/^(Key|Digit|Numpad)/,'');
+  const collection=series.findIndex(s=>s.code===key);
   // On a JIS keyboard "=" is Shift+Minus and the right-hand physical
   // key is "^". Support either the marking or the next key along the row.
   if(key==='Equal'||e.key==='=')cue(lr);
@@ -175,14 +195,15 @@ window.addEventListener('keydown',e=>{
   else if(/^[0-9]$/.test(key))cue((+key+9)%10);
   else if(key==='Enter')cue(show);
   else if(key==='Backspace')cue(-1);
-  else if(key==='C')cue(bank<0?show:bank,special);
+  else if(collection>=0)cue(bank<0?show:bank,special+collection);
   else if(bank===lr&&slot!==special&&camera.key(e)){e.preventDefault();return}
   else if(key.length===1&&letters.includes(key))cue(Math.max(0,bank),letters.indexOf(key)+(e.shiftKey?5:0));
   else if(key==='ArrowRight'||key==='ArrowLeft'){
     const n=Math.max(0,bank), count=5+(tools[n]?.length??0);
     const dir=key==='ArrowRight'?1:-1;
-    cue(n,slot===special?(dir>0?0:count-1):(slot+dir+count)%count);
+    cue(n,slot>=special?(dir>0?0:count-1):(slot+dir+count)%count);
   }
+  else if(key==='Semicolon'||e.key===';')lighting.click();
   else if(key==='Z')scope.click();
   else if(key==='B')cut.click();
   else if(key==='Slash')cue(Math.floor(Math.random()*show),Math.floor(Math.random()*5));
@@ -224,26 +245,38 @@ screen.onclick=e=>{
     toggleDeck(true);
     if(x>=204&&x<285)get('listen').click();
     if(x>=285&&x<365)get('full').click();
-    if(x>=365) notice('数字でソフト、Q W E R T でファイル、⇧でツール。U でリソ印刷、Z で共通と個別を切り替え。');
+    if(x>=365) notice('1–0, −, = Apps    Q W E R T Files    ⇧ Tools    C Pizza    , Hina    . Lanterns    U Duotone    Z FX Scope');
   } else toggleDeck();
 };
+function lightingFor(file:number,original:boolean):Grade{
+  if(!night)return 'original';
+  if(bank<0)return 'film';
+  if(original)return bank===3?'book':'stage';
+  const app=file<clubStart?Math.floor(file/5):(file-clubStart)%show;
+  const doc=file<clubStart?file%5:5+Math.floor((file-clubStart)/show);
+  if(app===3)return 'book';
+  if(app===7||app===1&&doc===0||app===2&&[0,1,3,5,6].includes(doc)||
+     app===4&&doc===1||app===5&&(doc===1||doc===4)||app===9&&doc===3||app===10&&doc===1)return 'paper';
+  if([6,8,11].includes(app)||app===1&&doc===4||app===0&&doc>=4)return 'film';
+  return 'stage';
+}
 function drawProgram(a:RenderInput & {active:boolean}){
   const r=current();
   let file=bank*5+slot, localPhase=phase;
-  if(slot===special){
+  if(slot>=special){
     if(bank===show){
-      const cut=clubCut(phase);
+      const cut=seriesCut(phase,slot-special);
       file=cut.file; localPhase=cut.beat;
-    } else file=clubStart+bank;
+    } else file=clubStart+(slot-special)*show+bank;
   } else if(bank===show){
     if(slot===0)file=highlights[Math.floor(phase/16)]!;
     if(slot===3)file=looseLines[Math.floor(phase/16)]!;
     if(slot===4)file=Math.floor(phase/16);
     if(slot===0||slot>2)localPhase%=16;
   }
-  const original=bank===show?(slot===1||slot===2):slot>=5&&slot!==special;
-  const printed=!original&&(Math.floor(file/5)===pressBank||file===clubStart+pressBank);
-  setFilters(c,r,a,fxBeat,printed,a.active&&bank>=0);
+  const original=bank===show?(slot===1||slot===2):slot>=5&&slot<special;
+  const printed=!original&&(Math.floor(file/5)===pressBank||file>=clubStart&&(file-clubStart)%show===pressBank);
+  setFilters(c,r,a,fxBeat,printed,a.active&&bank>=0,lightingFor(file,original));
   if(bank<0)home(c,desktopBeat,hover,selected,a.active?a:undefined);
   else if(!original)drawFile(c,a,file+1,localPhase,r.pass);
   else if(bank===show)(slot===1?drawMac:draw)(c,a,0,phase);
@@ -257,7 +290,7 @@ function frame(time:number) {
   last=t;
   const sound=readSound(t);
   const bpm=manual||sound.beat?.bpm||128;
-  const beats=bank===show?(slot===4?(clubStart+show)*16:128):16;
+  const beats=bank===show?(slot===4?fileCount*16:128):16;
   if(!paused){
     elapsed+=dt;
     const increment=dt*bpm/60;

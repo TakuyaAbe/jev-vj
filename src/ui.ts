@@ -23,6 +23,9 @@ const SYNTH_NOTE = 'その場で合成するテクノ。intro → build → drop
 export type EffectMode = 'off' | 'on' | 'auto' | 'beat' | 'jev';
 
 export const GROUP_LABELS: Record<string, string> = {
+  festival: '雛壇と雪洞',
+  hinaFiles: '雛壇',
+  lampFiles: 'ぼんぼり',
   club: 'OKACHI DOMINO CLUB',
   studioFiles: 'Meet〜Lightroom',
   pizzaFiles: '菱餅ピザ',

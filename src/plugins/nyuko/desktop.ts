@@ -1,3 +1,4 @@
+import {mark} from './marks';
 import { box, cursor, dot, label } from './desk';
 import { ease } from '../press/composition';
 import { doll } from './portrait';
@@ -8,7 +9,7 @@ type C=CanvasRenderingContext2D;
 const {sin,cos,PI}=Math;
 const move=(v:number,l:number,r:number)=>ease((v-l)/(r-l));
 const ink='#151635', white='#fffaf2';
-const skyColors=['#372083','#964fb3','#fc7186','#ffab6f','#fff5bc'];
+const skyColors=['#050612','#141226','#442138','#932537','#ea513b'];
 function gradient(c:C,y0:number,y1:number,colors:string[]) {
   const g=c.createLinearGradient(0,y0,0,y1);
   colors.forEach((color,k)=>g.addColorStop(k/(colors.length-1),color));
@@ -36,26 +37,26 @@ function wallpaper() {
   c.scale(1.2,1.2);
   c.fillStyle=gradient(c,0,667,skyColors); c.fillRect(0,0,1600,900);
   const glow=c.createRadialGradient(765,411,140,765,411,692);
-  glow.addColorStop(0,'#ffdf8bbd'); glow.addColorStop(1,'#f952a900');
+  glow.addColorStop(0,'#e9563261'); glow.addColorStop(1,'#f952a900');
   c.fillStyle=glow; c.fillRect(0,0,1600,700);
-  dot(c,765,419,264,'#ffe699');
+  dot(c,765,419,264,'#ff3e21');
   c.save(); c.clip();
-  c.fillStyle=gradient(c,154,615,['#fff7d6','#ffe69d','#f39b79']); c.fillRect(490,145,542,553);
+  c.fillStyle=gradient(c,154,615,['#ffb985','#ff5136','#a21836']); c.fillRect(490,145,542,553);
   for(let k=0;k<42;k++) box(c,493,344+k*8,540,k*.105,'#f95b50b3');
   c.restore();
   for (const [d,colors] of [
-    ['M0 277 C342 251 405 550 854 499 S1278 241 1600 320', ['#ffb659','#ff3d47','#951485']],
-    ['M0 524 C392 449 402 704 984 489 S1395 311 1600 278', ['#ec4e61','#c61b59','#640956']],
-    ['M0 309 C235 359 519 665 895 621 S1445 349 1600 367', ['#fa2972','#6a2583','#242080']],
-    ['M0 424 C522 613 635 962 1301 538 Q1484 414 1600 441', ['#533be1','#54339d','#26105c']],
-    ['M0 648 C396 474 709 944 1232 745 S1459 622 1600 571', ['#5d75f8','#2024ba','#281864']],
-    ['M0 687 C386 549 864 1087 1600 662', ['#232c91','#111052','#100c33']],
+    ['M0 277 C342 251 405 550 854 499 S1278 241 1600 320', ['#a12c34','#4c1528','#2b1825']],
+    ['M0 524 C392 449 402 704 984 489 S1395 311 1600 278', ['#79162a','#490c28','#1a1023']],
+    ['M0 309 C235 359 519 665 895 621 S1445 349 1600 367', ['#59162d','#35162a','#130f23']],
+    ['M0 424 C522 613 635 962 1301 538 Q1484 414 1600 441', ['#24204c','#161637','#0d101e']],
+    ['M0 648 C396 474 709 944 1232 745 S1459 622 1600 571', ['#202c65','#11173c','#0b101c']],
+    ['M0 687 C386 549 864 1087 1600 662', ['#12172a','#0b0e16','#04050b']],
   ] as const) {
     const path=new Path2D(d);
     shape(c,d+' L1600 940H0Z',gradient(c,302,912,[...colors]));
     for(let j=0;j<32;j++){
       c.save(); c.translate(0,j*(3+j*.11));
-      c.strokeStyle=j===0?'#ffdfaf88':'#ffdaca2e'; c.lineWidth=j? .78:2;
+      c.strokeStyle=j===0?'#ffdfaf88':'#ff9d911c'; c.lineWidth=j? .78:2;
       c.stroke(path); c.restore();
     }
   }
@@ -106,57 +107,27 @@ function file(c:C,j:number,x:number,y:number) {
       shape(c,'M'+(x-6)+' '+(y-11)+' l18 11 -18 11Z','white');
     } else {
       box(c,x-25,y-29,50,45,j===2?'#1a1a23':'#05034b',3);
-      label(c,j===2?'Fg':'Ae',x,y-6,24,j===2?'#67e1a7':'#af9cfd',650,'center');
+      mark(c,j===2?4:5,x,y-6,25);
       label(c,j===2?'FIG':'AEP',x,y+25,12,ink,750,'center');
     }
   }
 }
-export const apps=['Finder','Photoshop','Illustrator','InDesign','Figma','After Effects','Blender','RISO','Google Meet','写植機','Firefly','Lightroom','MacVJ','ゴミ箱'];
+export const apps=['Files','Pixels','Paths','Layout','Interface','Motion','Model','Print','Call','Type','Generate','Develop','MacVJ','Trash'];
 export const dockX=(i:number)=>246+i*84+(i>=12?16:0);
 function icon(c:C,j:number) {
-  const base=['#168bff','#001e42','#381303','#51072e','#16161a','#130952','#233141','#fff2cd','#fafafa','#232827','#ff5934','#061f35','#ed3342','#e5ebf5'][j]!;
+  const base=['#143a5e','#062849','#47281c','#4c1731','#183930','#281d4f','#3c302b','#4a173a','#223828','#30302c','#521d23','#0c304a','#ed3342','#e5ebf5'][j]!;
   card(c,-34,-34,68,68,16,base);
-  if(j===0){
-    shape(c,'M1 -34H20Q34 -34 34 -17V17Q34 34 17 34H5Q1 22 2 6H-7Q-6 -14 1 -34','#e1f4ff');
-    box(c,-20,-18,3,12,ink,1); box(c,14,-18,3,12,ink,1);
-    c.strokeStyle=ink; c.lineWidth=2.7; c.stroke(new Path2D('M-20 11Q0 25 21 11'));
-  } else if(j===4) {
-    ['#ff6247','#ff9a8c','#b367ff','#3cbaff','#4ad7a5'].forEach((color,k)=>{
-      const x=k%2?9:-9,y=-18+Math.floor(k/2)*18;
-      dot(c,x,y,9,color); if(k<3) box(c,k%2?0:-9,y-9,9,18,color);
-    });
-  } else if(j===6) {
-    const orange='#ff8720';
-    shape(c,'M-31 9 L-15 -5 H-26 L-22 -11 H-4 L-12 -21 L-4 -23 L22 -6 L12 2 H-12 L-26 15Z',orange);
-    dot(c,7,4,19,orange);dot(c,7,4,12,'white');dot(c,7,4,9,'#1576cf');
-  } else if(j===7) {
-    dot(c,-7,-5,19,'#ff3871');c.globalCompositeOperation='multiply';
-    dot(c,7,6,18,'#184dd4');c.globalCompositeOperation='source-over';
-  } else if(j===8) {
-    box(c,-25,-17,34,34,'#2684f7',6);box(c,-25,-17,13,13,'#ffbb00',4);
-    shape(c,'M9 -5L24 -16V16L9 5Z','#13a05c');
-    box(c,-12,-8,12,16,'#fafafa',1);box(c,0,-17,9,14,'#e84935');
-    shape(c,'M9 5V17H-12V8H0V-3Z','#0b9554');
-  } else if(j===9) {
-    for(let k=0;k<9;k++)box(c,-24+k*6,-26,1,k%4?4:8,'#e8bd88');
-    label(c,'写',0,6,36,'#faf4d6',650,'center');
-  } else if(j===10) {
-    for(let k=0;k<8;k++){
-      c.rotate(PI/4); shape(c,'M0 -27Q0 0 7 0Q0 0 0 27Q0 0 -7 0Q0 0 0 -27',k%2?'#ffeaa1':'#fff');
-    }
-    dot(c,0,0,7,'white');
-  } else if(j===11) {
-    label(c,'Lr',0,3,36,'#46bcff',650,'center');
-  } else if(j===12) {
+  if(j<12)mark(c,j,0,0,43);
+  else if(j===12) {
     dot(c,0,0,25,white); shape(c,'M-7 -13L14 0L-7 13Z',base);
   } else if(j===13){
     shape(c,'M-21 -16 L-15 25H15L21 -16Z','#65718a');
     box(c,-24,-21,48,4,ink,2); box(c,-7,-25,14,4,ink,1);
     for(let k=-1;k<=1;k++) box(c,8*k-1,-11,2,30,'#dae8f9');
-  } else label(c,['','Ps','Ai','Id','','Ae'][j]!,0,3,36,['','#4ebaff','#ffa12b','#ff5291','','#b7a4ff'][j]!,650,'center');
+  }
 }
 function dock(c:C,b:number,hover:number) {
-  card(c,189,776,1222,104,28,'#f9ebff43');
+  card(c,189,776,1222,104,28,'#17171eca');
   c.strokeStyle='#fffdff66'; c.lineWidth=1.5; c.beginPath();c.roundRect(189,776,1222,104,28);c.stroke();
   box(c,1220,791,1,70,'#ffffff56');
   for(let j=0;j<apps.length;j++){
@@ -184,43 +155,65 @@ export function home(c:C,b:number,hover=-1,selected=-1,levels?:AudioBands) {
   c.save(); c.translate(26,18);
   for(let j=0;j<5;j++){c.rotate(PI*.4); dot(c,0,-6,4.5,white);}
   dot(c,0,0,3,'#503269'); c.restore();
-  label(c,'MacVJ',52,19,18,white,720);
-  for(const [j,t] of ['シーン','音源','表示','ヘルプ'].entries()) label(c,t,141+j*80,19,16,white,550);
+  label(c,'MacVJ',52,19,14,white,600);
+  for(const [j,t] of ['Scene','Audio','View','Help'].entries()) label(c,t,141+j*80,19,13.5,white,400);
   for(let j=0;j<14;j++) {
     const band=levels?(j<3?levels.sub:j<7?levels.bass:j<11?levels.mid:levels.high):0;
     const h=levels?3+band*(14+6*Math.abs(sin(j*.39+b*1.12))):4+13*Math.abs(sin(j*.39+b*1.12))*Math.exp(-.75*(b%1));
     box(c,1291+j*5,18-h/2,3,h,'#ffe6d8',2);
   }
-  label(c,'3月3日　金　 19:03',1569,19,17,white,600,'right');
+  label(c,'Mar 3     7:03 PM',1569,19,13.5,white,460,'right');
   files.forEach((name,j)=>{
     const y=102+133*j;
     if(selected===j) box(c,1467,y-44,93,87,'#1e1a435a',9);
     file(c,j,1514,y);
     c.save(); c.shadowColor='#231021f0';c.shadowBlur=4;c.shadowOffsetY=1;
     if(selected===j) box(c,1436,y+45,155,26,'#166bdf',6);
-    label(c,name,1514,y+59,15,white,600,'center'); c.restore();
+    label(c,name,1514,y+59,13,white,500,'center'); c.restore();
   });
   dock(c,b,hover);
 }
 
+export function finderBar(c:C,title:string,dark=false){
+  const color=dark?'#e2e2e6':'#49494c';
+  c.save();c.lineCap='round';c.lineJoin='round';
+  ['#ff5f57','#ffbd2e','#28c840'].forEach((v,j)=>dot(c,25+j*20,30,6,v));
+  c.translate(0,30);
+  function symbol(x:number,d:string){
+    c.save();c.translate(x,0);c.strokeStyle=color;c.lineWidth=1.55;c.stroke(new Path2D(d));c.restore();
+  }
+  symbol(105,'M3 -7L-4 0L3 7');symbol(140,'M-3 -7L4 0L-3 7');
+  label(c,title,176,1,15,color,600);
+  box(c,769,-15,38,30,dark?'#ffffff17':'#0001',6);
+  symbol(788,'M-8 -8H-2V-2H-8ZM2 -8H8V-2H2ZM-8 2H-2V8H-8ZM2 2H8V8H2Z');
+  symbol(827,'M-8 -6H-7M-8 0H-7M-8 6H-7M-3 -6H8M-3 0H8M-3 6H8');
+  symbol(866,'M-10 -7H10V7H-10ZM-4 -7V7M4 -7V7');
+  symbol(905,'M-9 -8H9V3H-9ZM-9 7H-6M-2 7H2M6 7H9');
+  symbol(970,'M-7 -2H-3M-7 2H-3M2 -2H6M2 2H6M-8 -7H7M-8 7H7M15 -2L18 1L21 -2');
+  symbol(1035,'M-4 -6L0 -10L4 -6M0 -10V3M-4 -3H-7V9H7V-3H4');
+  symbol(1074,'M-9 -8H-2L9 3L2 10L-9 -1ZM-5 -5L-5 -4');
+  symbol(1118,'M9 0A9 9 0 1 1-9 0A9 9 0 1 1 9 0M-5 0H-4M0 0H.5M4 0H5');
+  symbol(1168,'M4 -2A7 7 0 1 1-10 -2A7 7 0 1 1 4 -2M2 3L8 9');
+  c.restore();
+}
 function finder(c:C,n:number){
   const x=-482,y=-292;
   card(c,x,y,964,584,20,'#f9f8fa'); box(c,x,y,204,584,'#e3e1eb',20); box(c,x+178,y,26,584,'#e3e1eb');
   ['#ff5f57','#ffbd2e','#28c840'].forEach((color,j)=>dot(c,x+28+j*25,y+32,7.5,color));
-  label(c,'よく使う項目',x+22,y+85,14,'#79788a',600);
+  label(c,'Favorites',x+22,y+85,12,'#79788a',600);
   box(c,x+13,y+155,177,39,'#cccbd9',8);
-  ['最近の項目','デスクトップ','書類','ダウンロード','音楽','ピクチャ'].forEach((name,i)=>{
-    folder(c,x+36,y+128+46*i,21); label(c,name,x+58,y+129+46*i,17,ink);
+  ['Recents','Desktop','Documents','Downloads','Music','Pictures'].forEach((name,i)=>{
+    folder(c,x+36,y+128+46*i,21); label(c,name,x+58,y+129+46*i,13.5,ink);
   });
   label(c,'‹   ›',x+226,y+30,37,'#78788d');
-  label(c,'卒業制作'+['_最終','_最終2','_最終_修正','_最終_修正_最終'][n%4]!,x+299,y+33,20,ink,650);
+  label(c,'卒業制作'+['_最終','_最終2','_最終_修正','_最終_修正_最終'][n%4]!,x+299,y+33,15,ink,580);
   box(c,x+204,y+64,760,1,'#c9c8d4');
   const names=['提出用','未使用','素材','修正前','修正後','これを提出','入稿用','本当の最終','卒業制作_最終','旧','念のため','印刷所','確認中','複製','その他'];
   names.forEach((name,j)=>{
     const x=-194+j%5*148,y=-136+Math.floor(j/5)*155;
     folder(c,x,y,90);
     if(j===8)box(c,x-65,y+48,130,26,'#1678ff',5);
-    label(c,name,x,y+61,16,j===8?'white':ink,500,'center');
+    label(c,name,x,y+61,13,j===8?'white':ink,500,'center');
   });
 }
 
@@ -261,9 +254,9 @@ function trash(c:C,b:number,a:RenderInput) {
   }
   if(b>=5&&b<8){
     card(c,546,310,508,212,21,'#f7f7fb');
-    label(c,'「女雛.psd」を削除しますか？',800,370,25,ink,700,'center');
+    label(c,'Permanently delete “女雛.psd”?',800,370,17,ink,600,'center');
     box(c,585,434,201,55,'#dedee9',12);box(c,808,434,201,55,'#e62c3a',12);
-    label(c,'キャンセル',684,462,20,ink,600,'center');label(c,'削除',908,462,20,white,600,'center');
+    label(c,'Cancel',684,462,15,ink,460,'center');label(c,'Delete',908,462,15,white,460,'center');
   }
   if(b>=8){
     for(let j=0;j<28;j++) {

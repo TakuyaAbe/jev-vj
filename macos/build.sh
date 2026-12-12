@@ -34,11 +34,12 @@ cat > "$plist" <<PLIST
   <key>CFBundleIdentifier</key><string>$id</string>
   <key>CFBundleExecutable</key><string>MacVJ</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleDevelopmentRegion</key><string>ja</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>CFBundleVersion</key><string>1</string>
-  <key>NSCameraUsageDescription</key><string>Lightroom画面に選んだカメラの映像を映します。撮影・録画ボタンで写真と無音動画をピクチャのMacVJに保存できます。</string>
-  <key>NSMicrophoneUsageDescription</key><string>選んだマイクやオーディオ機器の音量と周波数を解析し、映像をビートに同期します。録音ファイルは作成しません。</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>CFBundleShortVersionString</key><string>1.1</string>
+  <key>CFBundleVersion</key><string>2</string>
+  <key>NSCameraUseContinuityCameraDeviceType</key><true/>
+  <key>NSCameraUsageDescription</key><string>Show live video in Lightroom. Capture and Record save photos and silent movies in Pictures/MacVJ.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Use the selected audio input to animate graphics to the beat. Audio is not saved.</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>

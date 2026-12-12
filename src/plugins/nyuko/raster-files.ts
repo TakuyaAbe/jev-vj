@@ -1,12 +1,12 @@
 import type {RenderInput} from '../../types';
-import {type C,TAU,ramp,ink,paper,vermilion,gothic,mincho,box,dot,label,cursor,type,line,ellipse,points,grain,fade} from './print-tools';
+import {type C,TAU,ramp,ink,paper,mincho,box,dot,label,cursor,type,line,ellipse,points,grain,fade} from './print-tools';
 import {doll} from './portrait';
 
 export const rasterFiles=[
   ['五枚の影','五枚の紙の高さを変える。影の版が重なる一拍にだけ桃の花が現れる'],
   ['始発の青','夜明けの旅のポスター。窓の連続をフィルムの送り穴に見立てて現像する'],
   ['ひとしずく','果汁のポスターを拡大。結露のレンズが文字をひっくり返す'],
-  ['赤字市','チラシの赤字修正が安売りの札になる。重ねるほど読めなくなる'],
+  ['唇の衛星','ルージュが小さな月を吹く。ほどけた網点を連れて、ひと巡り'],
   ['網点の瞳','女雛の目を網点まで拡大。二色の分版がすれ違って瞬く'],
 ] as const;
 
@@ -133,39 +133,85 @@ function dew(c:C,b:number,a:RenderInput){
   }
 }
 
-function errata(c:C,b:number,a:RenderInput){
-  const blue='#1300cf',acid='#e1ff00',red='#fa2315';
-  box(c,0,0,1248,744,'#fce7f4');
-  type(c,'春 物',29,30,1187,298,blue,mincho,500);
-  type(c,'OFF!!',18,418,1197,300,red);
-  label(c,'3/3 限り。　誤植も在庫も、そのまま。',640,380,28,blue,700,'center');
-  const n=Math.floor(32*ramp(b,.4,11))*(1-ramp(b,14,15.9));
-  for(let j=0;j<n;j++){
-    const x=(j*359+198)%1135+40,y=(j*213+426)%632+42;
-    c.save();c.translate(x,y);c.rotate(sin(j*7)*.57);
-    const f=1+.54*(1-ramp(n-j,0,1))+.12*a.beatPulse;c.scale(f,f);
-    const col=[acid,'white',red,'#FFA4FF'][j%4]!;
-    if(j%3===0){
-      const p:number[]=[];
-      for(let k=0;k<32;k++){const r=k%2?1:.72;p.push(184*cos(k*PI/16)*r,103*sin(k*PI/16)*r)}
-      points(c,p,col);
-    }else box(c,-127,-66,254,132,col);
-    const s=['要確認','¥0','修正前','100%','赤字','再校','ママ','↓ココ','仮'][j%9]!;
-    type(c,s,-98,-44,196,84,j%4===2?'white':blue,j%2?gothic:mincho);
-    c.restore();
+// The dots are sampled once in portrait space. A travelling wave lifts them off
+// the plate, starting at the corners of the mouth.
+const stipple:number[]=[];
+function satellite(c:C,b:number,a:RenderInput){
+  const noir='#110f13',rouge='#fa1530',white='#fff8e7';
+  const t=b*TAU/16, blow=ramp(b,.9,4.5)*(1-ramp(b,5.6,8))+ramp(b,12.6,14)*(1-ramp(b,14.2,15.8));
+  const flight=ramp(b,4,14),theta=TAU*flight;
+  const moon=ramp(b,3,5)*(1-ramp(b,13,14.7));
+  const large=ramp(b,.35,3.8)*(1-ramp(b,4,6));
+  const zoom=1+.92*large+.32*ramp(b,9,11)*(1-ramp(b,12,15));
+  box(c,0,0,1248,744,white);
+  c.save();c.translate(625,360+40*cos(t));c.scale(zoom,zoom);c.rotate(-.102+.09*sin(t*2));
+  if(!stipple.length){
+    for(let j=-44;j<44;j++)for(let i=-63;i<63;i++){
+      const x=i*12+(j%2)*6,y=j*12;
+      const u=abs(x);
+      const shade=(dx:number,dy:number,w:number,h:number)=>Math.exp(-(dx*dx/w/w+dy*dy/h/h));
+      const d=.05+.91*shade(u-122,y+253+(u-122)*.24,61,23)
+        +.51*shade(u-104,y+253,129,45)+.25*shade(x-47,y+177,58,94)
+        +.67*shade(x-25,y-185+.0012*x*x,199,43)+.49*shade(u-386,y+7,68,57)
+        +.93*shade(u-629+y*.27,y,121,546)+.61*shade(x+356,y-421,387,143)
+        +.34*shade(x-402,y+243,229,210);
+      const radius=Math.min(8.8,7.8*d+.77*sin(j*103+i*71));
+      if(radius>.62)stipple.push(x,y,radius,Math.hypot(x,y));
+    }
   }
-  c.save();c.lineCap='round';c.strokeStyle=red;c.lineWidth=12;c.beginPath();
-  for(let j=0;j<=220*ramp(b,0,4);j++){
-    const t=j/24;
-    c.lineTo(613+(517-13*t)*cos(t)+13*sin(t*6),371+273*sin(t)+17*cos(t*5)+t*4);
+  const dots=new Path2D();
+  for(let i=0;i<stipple.length;i+=4){
+    const x=stipple[i]!,y=stipple[i+1]!,r=stipple[i+2]!,d=stipple[i+3]!;
+    const wave=Math.max(0,1-abs((b-4.5)*143-d)/357);
+    const swirl=wave*wave*(.46+.17*a.bass)+.02*a.beatPulse;
+    const u=x*cos(swirl)-y*sin(swirl)+sin(i*47)*wave*84;
+    const v=x*sin(swirl)+y*cos(swirl)+cos(i*817)*wave*154;
+    dots.moveTo(u+r,v);dots.arc(u,v,r,0,TAU);
   }
-  c.stroke();c.restore();
-  if(b>11&&b<14.5) {
-    box(c,382,270,481,185,'#2c2b30',9);label(c,'すべての変更を取り消しますか？',620,324,21,paper,600,'center');
-    box(c,425,370,390,51,'#dddce0',25);label(c,'やっぱり元に戻す',620,396,21,ink,500,'center');
-    cursor(c,954-308*ramp(b,11,13),541-141*ramp(b,11,13),b>=13);
+  c.fillStyle=noir;c.fill(dots);
+  dot(c,-323,-133,13,noir);
+  c.save();c.scale(1-.38*blow,1+.29*blow+.05*a.beatPulse);
+  // The upper contour keeps two separate peaks as the lips purse.
+  const slit=14+blow*55;
+  const up='M-405 -3 C-266 -31 -147 -177 -45 -136 Q0 -111 45 -136 C167 -185 259 -41 405 -3';
+  const down='M-405 -3 C-228 20 -285 160 -11 164 C255 169 236 48 405 -3';
+  const rim=' C211 11 137 '+(-slit-35)+' 0 '+(-slit+9)+' C-125 '+(-slit-30)+' -216 17 -405 -3Z';
+  const lip=' C195 9 136 '+(slit+12)+' 0 '+(slit+9)+' C-197 '+slit+' -209 13 -405 -3Z';
+  c.fillStyle=noir;c.fill(new Path2D(up+' C236 48 255 169 -11 164 C-285 160 -228 20 -405 -3Z'));
+  if(blow>.05){
+    c.save();c.scale(1,blow);
+    c.fillStyle=white;c.fill(new Path2D('M-183 -56 Q0 -149 179 -61 Q142 -33 95 -29 L91 -47 L83 -29 Q41 -17 2 -22 L-2 -53 L-6 -22 Q-51 -16 -94 -31 L-97 -45 L-101 -31Z'));c.restore();
   }
-  grain(c,.12);
+  c.fillStyle='#cd0027';c.fill(new Path2D(up+rim));
+  c.fillStyle=rouge;c.fill(new Path2D(down+lip));
+  c.save();c.clip(new Path2D(up+rim));
+  const flecks=new Path2D();
+  for(let j=-13;j<2;j++)for(let i=-37;i<38;i++){
+    const x=11*i+5*(j%2),y=11*j,r=1+2.8*(.5+.5*sin(.025*x+.017*y+2*t));
+    flecks.moveTo(x+r,y);flecks.arc(x,y,r,0,TAU);
+  }
+  c.fillStyle='#ff4234';c.fill(flecks);c.restore();
+  c.save();c.clip(new Path2D(down+lip));
+  for(let j=-25;j<=25;j++){
+    const x=j*13,y=110+28*sin(j*41);
+    line(c,'M'+x+' 35q'+(-x*.08)+' 25 '+(-x*.13)+' '+(y-26),'#97001d6b',1.5+sin(j*63));
+  }
+  for(let j=0;j<15;j++){
+    const x=-172+j*10+35*sin(t*2);
+    ellipse(c,x,111-.00082*x*x,2+j%4,5+6*abs(sin(j*13)),white,-.34);
+  }
+  c.restore();c.restore();
+  if(moon>0){
+    const x=437*sin(theta),y=204*sin(theta*2);
+    const r=moon*(42+18*a.bass+54*(1-cos(theta))*.5);
+    for(let j=1;j<41;j++){
+      const h=Math.max(0,theta-.013*j*(1-ramp(b,13,14)));
+      dot(c,437*sin(h),204*sin(h*2),moon*(41-j)*.28,rouge);
+    }
+    dot(c,x,y,r,white);dot(c,x,y,r*.91,'#ff3514');
+    ellipse(c,x-.38*r,y-.46*r,.19*r,.061*r,white,-.61);
+  }
+  c.restore();grain(c,.16);
 }
 
 let screen:HTMLCanvasElement|undefined;
@@ -204,4 +250,4 @@ function halftone(c:C,b:number,a:RenderInput){
 }
 let portraitData:Uint8ClampedArray|undefined;
 
-export const paintFiles=[plates,firstTrain,dew,errata,halftone];
+export const paintFiles=[plates,firstTrain,dew,satellite,halftone];

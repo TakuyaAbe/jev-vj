@@ -11,7 +11,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
     private let camera = CameraInput()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        guard let document else { fail("MacVJ.html がありません"); return }
+        guard let document else { fail("Missing MacVJ.html"); return }
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "fullscreen")
         config.userContentController.add(camera, name: "cameraInput")
@@ -29,7 +29,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: width * 9 / 16),
                           styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
-        window.title = "MacVJ"
+        window.title = "MacVJ 1.1"
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 640, height: 360)
         window.backgroundColor = .black
@@ -38,7 +38,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         window.center()
         if testing {
             DispatchQueue.main.asyncAfter(deadline: .now() + 75) { [self] in
-                fail("MacVJ の描画テストが時間内に完了しませんでした")
+                fail("Artwork test timed out")
             }
         } else {
             installMenus()
@@ -65,28 +65,28 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
             return menu
         }
         let app = submenu("MacVJ")
-        app.addItem(withTitle: "MacVJ を隠す", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "Hide MacVJ", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(.separator())
-        app.addItem(withTitle: "MacVJ を終了", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        let file = submenu("ファイル")
-        file.addItem(withTitle: "閉じる", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        let edit = submenu("編集")
-        edit.addItem(withTitle: "カット", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "コピー", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "ペースト", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "すべてを選択", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
-        let display = submenu("表示")
-        for (title, key, factor) in [("拡大", "+", 1), ("縮小", "-", -1), ("実際のサイズ", "0", 0)] {
+        app.addItem(withTitle: "Quit MacVJ", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let file = submenu("File")
+        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let edit = submenu("Edit")
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let display = submenu("View")
+        for (title, key, factor) in [("Zoom In", "+", 1), ("Zoom Out", "-", -1), ("Actual Size", "0", 0)] {
             let item = display.addItem(withTitle: title, action: #selector(zoom(_:)), keyEquivalent: key)
             item.tag = factor
             item.target = self
         }
         display.addItem(.separator())
-        let fullscreen = display.addItem(withTitle: "フルスクリーン", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
+        let fullscreen = display.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         fullscreen.keyEquivalentModifierMask = [.command, .control]
-        let windows = submenu("ウインドウ")
-        windows.addItem(withTitle: "しまう", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-        windows.addItem(withTitle: "拡大／縮小", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        let windows = submenu("Window")
+        windows.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        windows.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         NSApp.mainMenu = bar
         NSApp.windowsMenu = windows
     }
@@ -150,12 +150,13 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
     // A background web view has no reliable animation frame clock. Step it
     // explicitly and read a pixel so both Canvas and WebGL have to paint.
     private func checkArtwork(_ index: Int) {
-        if index == 72 {
-            print("MacVJ WKWebView ready, 72 documents rendered")
-            exit(0)
+        if index == 96 {
+            print("MacVJ WKWebView ready, 96 documents rendered")
+            checkCamera()
+            return
         }
-        let bank = index < 60 ? index / 5 : index - 60
-        let slot = index < 60 ? index % 5 : 5
+        let bank = index < 60 ? index / 5 : (index - 60) % 12
+        let slot = index < 60 ? index % 5 : 5 + (index - 60) / 12
         let script = """
         (() => {
           const buttons = document.querySelectorAll('#banks button')
@@ -164,15 +165,41 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
           if (\(index) === 0) document.querySelector('#fx [data-key=U]').click()
           window.macvjTick()
           const p = document.getElementById('program')
-          return p.dataset.cue === '\(bank + 1)-\(slot == 5 ? 11 : slot + 1)' &&
+          return p.dataset.cue === '\(bank + 1)-\(slot >= 5 ? slot + 6 : slot + 1)' &&
             p.getContext('2d').getImageData(800,450,1,1).data[3] === 255
         })()
         """
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.045) { [self] in
             view.evaluateJavaScript(script) { [self] result, error in
                 if let error { fail(error.localizedDescription); return }
-                guard result as? Bool == true else { fail("描画エラー \(index)"); return }
+                guard result as? Bool == true else { fail("Render failed \(index)"); return }
                 checkArtwork(index + 1)
+            }
+        }
+    }
+
+    private func checkCamera() {
+        let script = """
+        document.querySelectorAll('#banks button')[11].click()
+        document.querySelector('#fx [data-key=U].on')?.click()
+        document.getElementById('webcam').click()
+        for (let i = 0; i < 50 && document.getElementById('shutter').disabled; i++)
+          await new Promise(r => setTimeout(r, 60))
+        await new Promise(r => setTimeout(r, 60))
+        window.macvjTick()
+        const rgb = document.getElementById('program').getContext('2d').getImageData(740,350,1,1).data
+        if (document.getElementById('shutter').disabled || rgb[0] < rgb[1]+60 || rgb[0] < rgb[2]+60)
+          return document.getElementById('camera').innerText + ' RGB ' + rgb.join(',')
+        document.getElementById('webcam').click()
+        return 'ok'
+        """
+        view.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { [self] result in
+            switch result {
+            case .failure(let error): fail(error.localizedDescription)
+            case .success(let value):
+                guard value as? String == "ok" else { fail("Camera: \(String(describing: value))"); return }
+                print("Camera button → native JPEG → Lightroom pixel verified (simulated)")
+                exit(0)
             }
         }
     }
@@ -186,7 +213,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        fail("WebKit が停止しました")
+        fail("WebKit stopped")
     }
 
     private func fail(_ reason: String) {
@@ -195,7 +222,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
             exit(1)
         }
         let alert = NSAlert()
-        alert.messageText = "MacVJ を表示できません"
+        alert.messageText = "Cannot open MacVJ"
         alert.informativeText = reason
         alert.runModal()
         NSApp.terminate(nil)

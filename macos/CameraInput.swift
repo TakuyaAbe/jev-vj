@@ -68,12 +68,12 @@ private final class CameraMovie: @unchecked Sendable {
 
     func finish(in pending: DispatchGroup) {
         guard writer.status == .writing else {
-            send(.saveError(writer.error?.localizedDescription ?? "録画が中断されました。"))
+            send(.saveError(writer.error?.localizedDescription ?? "Recording interrupted."))
             return
         }
         guard hasFrames else {
             writer.cancelWriting()
-            send(.saveError("録画できるフレームがありませんでした。"))
+            send(.saveError("No video frames to save."))
             return
         }
         pending.enter()
@@ -83,7 +83,7 @@ private final class CameraMovie: @unchecked Sendable {
             if writer.status == .completed {
                 send(.saved(writer.outputURL.lastPathComponent))
             } else {
-                send(.saveError(writer.error?.localizedDescription ?? "動画の保存に失敗しました。"))
+                send(.saveError(writer.error?.localizedDescription ?? "Could not save video."))
             }
         }
     }
@@ -135,24 +135,24 @@ private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBuffer
         dispatchPrecondition(condition: .onQueue(queue))
         let selected = id.isEmpty || id == "default" ? AVCaptureDevice.default(for: .video) : AVCaptureDevice(uniqueID: id)
         guard let device = selected, device.isConnected, device.hasMediaType(.video) else {
-            fail("選択したカメラが見つかりません。接続をご確認ください。")
+            fail("No camera found. Check the connection or select another device.")
             return
         }
         do {
             let input = try AVCaptureDeviceInput(device: device)
-            guard session.canAddInput(input) else { fail("このカメラは使用できません。"); return }
+            guard session.canAddInput(input) else { fail("Camera unavailable."); return }
             session.addInput(input)
             if session.canSetSessionPreset(.hd1280x720) { session.sessionPreset = .hd1280x720 }
             output.alwaysDiscardsLateVideoFrames = true
-            guard session.canAddOutput(output) else { fail("カメラの映像を取り込めません。"); return }
+            guard session.canAddOutput(output) else { fail("Camera output unavailable."); return }
             session.addOutput(output)
             output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
             output.setSampleBufferDelegate(self, queue: queue)
-            watch(AVCaptureSession.runtimeErrorNotification, session, "カメラに接続できません。")
-            watch(AVCaptureSession.wasInterruptedNotification, session, "カメラの入力が中断されました。")
-            watch(AVCaptureDevice.wasDisconnectedNotification, device, "カメラが取り外されました。")
+            watch(AVCaptureSession.runtimeErrorNotification, session, "Camera connection failed.")
+            watch(AVCaptureSession.wasInterruptedNotification, session, "Camera interrupted.")
+            watch(AVCaptureDevice.wasDisconnectedNotification, device, "Camera disconnected.")
             session.startRunning()
-            guard session.isRunning else { fail("カメラを開始できませんでした。"); return }
+            guard session.isRunning else { fail("Could not start camera."); return }
             lastVideo = ProcessInfo.processInfo.systemUptime
             checkVideo()
         } catch { fail(error.localizedDescription) }
@@ -161,14 +161,14 @@ private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBuffer
     private func checkVideo() {
         guard !closed else { return }
         guard ProcessInfo.processInfo.systemUptime - lastVideo < 5 else {
-            fail("カメラの映像が届いていません。機器の接続をご確認ください。")
+            fail("No video frames. Check the camera connection.")
             return
         }
         queue.asyncAfter(deadline: .now() + 1) { [weak self] in self?.checkVideo() }
     }
 
     func record() {
-        guard !closed, session.isRunning else { send(.saveError("カメラの接続をご確認ください。")); return }
+        guard !closed, session.isRunning else { send(.saveError("Check the camera connection.")); return }
         guard movie == nil else { send(.recording(true)); return }
         do {
             movie = try CameraMovie(url: CameraFiles.destination("mov"), send: send)
@@ -212,7 +212,7 @@ private final class CameraStream: NSObject, AVCaptureVideoDataOutputSampleBuffer
         }
         guard !sending, now >= deadline else { return }
         deadline = (deadline < now - 0.05 ? now : deadline) + 1.0 / 24
-        guard let jpeg = preview.jpeg(pixel) else { fail("カメラ映像を変換できませんでした。"); return }
+        guard let jpeg = preview.jpeg(pixel) else { fail("Could not convert the camera frame."); return }
         sending = true
         send(.frame(jpeg.base64EncodedString(), { [weak self] in
             self?.queue.async { [weak self] in self?.sending = false }
@@ -242,9 +242,29 @@ final class CameraInput: NSObject, WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard !closing, message.name == "cameraInput", message.frameInfo.isMainFrame,
               let webView = message.webView, webView.url?.isFileURL == true,
-              let command = message.body as? String, !CommandLine.arguments.contains("--smoke-test") else { return }
+              let command = message.body as? String else { return }
         view = webView
-        if command == "list" {
+        // Exercise the real bridge and JPEG decoder without opening any device.
+        if CommandLine.arguments.contains("--smoke-test") {
+            if command.hasPrefix("start:") {
+                let card = CIImage(color: CIColor(red: 1, green: 0, blue: 0))
+                    .cropped(to: CGRect(x: 0, y: 0, width: 1280, height: 720))
+                if let jpeg = CIContext().jpegRepresentation(of: card, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) {
+                    receive(.frame(jpeg.base64EncodedString(), {}), ticket: generation)
+                }
+            }
+            return
+        }
+        if command == "settings" {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera") {
+                NSWorkspace.shared.open(url)
+            }
+        } else if command == "list" {
+            // Do not enumerate cameras before the user asks to start one.
+            guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
+                post("devices", [])
+                return
+            }
             queue.async { [weak self] in
                 let types: [AVCaptureDevice.DeviceType]
                 if #available(macOS 14, *) { types = [.builtInWideAngleCamera, .external, .continuityCamera] }
@@ -260,7 +280,7 @@ final class CameraInput: NSObject, WKScriptMessageHandler {
         } else if command.hasPrefix("start:") {
             start(String(command.dropFirst(6)))
         } else if command == "record" {
-            guard let stream else { post("saveError", "カメラを開始してから録画してください。"); return }
+            guard let stream else { post("saveError", "Start the camera before recording."); return }
             queue.async { stream.record() }
         } else if command == "finish" {
             if let stream { queue.async { stream.finish() } }
@@ -280,13 +300,22 @@ final class CameraInput: NSObject, WKScriptMessageHandler {
     private func start(_ id: String) {
         stop()
         let ticket = generation
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        if status == .notDetermined {
+            post("state", "permission")
+            view?.window?.makeKeyAndOrderFront(nil)
+            if #available(macOS 14, *) { NSApp.activate() }
+            else { NSApp.activate(ignoringOtherApps: true) }
+        }
         Task { [weak self] in
             guard self?.generation == ticket else { return }
-            let allowed = await AVCaptureDevice.requestAccess(for: .video)
+            if status == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .video) }
             guard let self, generation == ticket else { return }
-            guard allowed else {
-                post("error", "システム設定の「プライバシーとセキュリティ」→「カメラ」で MacVJ を許可してください。")
-                return
+            switch AVCaptureDevice.authorizationStatus(for: .video) {
+            case .authorized: post("state", "connecting")
+            case .denied: post("state", "denied"); return
+            case .restricted: post("error", "Camera access restricted by macOS."); return
+            default: post("error", "No camera permission response. Try again."); return
             }
             let source = CameraStream(queue: queue, pending: pending) { [weak self] event in
                 DispatchQueue.main.async { [weak self] in self?.receive(event, ticket: ticket) }
@@ -304,8 +333,13 @@ final class CameraInput: NSObject, WKScriptMessageHandler {
         case _ where ticket != generation: return
         case .frame(let jpeg, let done):
             guard let view else { done(); stop(); return }
-            view.callAsyncJavaScript("await window.macvjCamera?.('frame', jpeg)",
-                                     arguments: ["jpeg": jpeg], in: nil, in: .page) { _ in done() }
+            view.callAsyncJavaScript("await window.macvjCamera('frame', jpeg)",
+                                     arguments: ["jpeg": jpeg], in: nil, in: .page) { [weak self] result in
+                done()
+                if case .failure = result {
+                    self?.receive(.error("Camera preview unavailable. Restart MacVJ."), ticket: ticket)
+                }
+            }
         case .recording(let flag): post("recording", flag)
         case .error(let message): stop(); post("error", message)
         }

@@ -1,12 +1,12 @@
 import type {RenderInput} from '../../types';
-import {type C,TAU,ink,paper,vermilion,gothic,mincho,box,label,type,line,fill,dot,points,grain,ramp,cursor} from './print-tools';
+import {type C,TAU,ink,paper,vermilion,mincho,box,label,type,line,dot,points,grain,ramp,cursor} from './print-tools';
 
 export const vectorFiles=[
   ['線のいぬ','ひと筆の犬。しっぽの拍が遅れて届く。アンカーを引くと胴だけがのびる'],
   ['山の印','三本の折り扇を閉じると山の字が残る。山上の小さな劇場のための印'],
   ['花暦','十二枚の花弁を一日一目盛ずつ積む。暦が一年分の花火になる'],
   ['茶箱','紙の展開図をかぶせ蓋に折り上げる。帯の模様は角をまたいでつながる'],
-  ['悪い整列','すべての字を同じ位置に整列。行き場のない約物が拗ねて画面を横切る'],
+  ['全員こっち見た','一本の曲線をつまみ上げたら、いっせいに目が合った'],
 ] as const;
 const {cos,sin,PI,abs}=Math;
 type P=[number,number];
@@ -147,28 +147,61 @@ function packageTea(c:C,b:number,a:RenderInput){
   label(c,'FOLD     '+Math.round(fold*90)+'°',1205,699,20,dark,600,'right');
   grain(c,.13);
 }
-function misfit(c:C,b:number,a:RenderInput){
-  const col='#0b21e4',acid='#d4ff20';
-  box(c,0,0,1248,744,'#fffaf5');
-  const lock=ramp(b,2,6)*(1-ramp(b,11,15));
+// One editable curve, repeated across the artboard. Each copy opens and
+// follows the handle a fraction later. Only one eye refuses to look away.
+function stare(c:C,b:number,a:RenderInput){
+  const black='#0b0c13', blue='#135bff', red='#ff2e14', white='#ffffec';
+  box(c,0,0,1248,744,'#191727');
+  const t=b*TAU/16;
+  const face=ramp(b,7.5,8)*(1-ramp(b,13.5,15.1));
+  const close=ramp(b,9,11.7)*(1-ramp(b,12.1,14.5));
+  const zoom=1+3.7*close;
+  const drag=ramp(b,.3,2.8)*(1-ramp(b,6.5,7.7));
+  const hx=53+42*sin(t*3)*drag,hy=-26-95*drag+21*sin(t*6);
+  const mx=624+hx+503*sin(t*3)*(1-drag),my=372+hy+235*sin(t*4)*(1-drag);
+  c.save();c.translate(624,372);c.scale(zoom,zoom);
   c.lineJoin='round';c.lineCap='round';
-  for(let j=0;j<5;j++){
-    const x=30+(1-lock)*j*231+436*lock,y=90+sin(j*7+b)*36;
-    c.save();c.translate(x,y);c.rotate(.062*sin(b+j));c.globalCompositeOperation='multiply';
-    type(c,'すこし右へ'[j]!,0,0,223,373,j%2?col:'#fd3f13',j%2?gothic:mincho,800);
+  for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
+    const x=248*i+(j%2)*124,y=153*j;
+    const main=i===0&&j===0,d=Math.hypot(x,y)/247;
+    const delay=d*.47;
+    const open=ramp(b-delay,.7,2.6)*(1-ramp(b-delay*.26,13.25,15.1));
+    const blink=1-Math.max(0,1-abs(b-6-delay*.38)*3.5);
+    const look=main?face:ramp(b,7.5+d*.035,8.1)*(1-ramp(b,13.5,15.1));
+    const skew=(1-look)*23*sin(3*t+d+i*3);
+    const lift=73*open*blink+4;
+    const bend=(1-open)*39*sin(t*4+d*2-1.6);
+    c.save();c.translate(x,y);c.rotate(.18*(1-look)*sin(t*4+i+j));
+    const left=-58+skew;
+    const right=main?53+(hx-53)*drag:58+skew;
+    const peak=main?-lift+bend+(hy+78)*drag:-lift+bend;
+    const upper='M-111 0 C'+left+' '+(-lift+bend)+' '+right+' '+peak+' 111 0';
+    const lower=' C'+right+' '+(lift+bend)+' '+left+' '+(lift+bend)+' -111 0Z';
+    const mask=new Path2D(upper+lower);
+    c.fillStyle=white;c.fill(mask);
+    c.save();c.clip(mask);
+    const targetX=mx-624-x,targetY=my-372-y,dist=Math.hypot(targetX,targetY,115);
+    const u=targetX/dist*64*(1-look),v=targetY/dist*29*(1-look)+bend*.72;
+    const r=38+look*6+4*a.beatPulse;
+    dot(c,u,v,r,main?red:black);
+    if(main){
+      for(let n=0;n<29;n++){
+        const phi=TAU*n/29+t;
+        points(c,[u+22*cos(phi),v+22*sin(phi),u+(r-3)*cos(phi),v+(r-3)*sin(phi)],black,1.1);
+      }
+      dot(c,u,v,20+6*a.bass,black);
+    }
+    dot(c,u-8,v-12,7,white);c.restore();
+    line(c,upper+lower,'#070610',8);line(c,upper,open<.32?'#d2423b':black,10+9*open+6*a.bass);
+    if(main&&b<7.8){
+      const control=[-111,0,left,-lift+bend,right,peak,111,0];
+      points(c,control.slice(0,4),blue,2);points(c,control.slice(4),blue,2);
+      line(c,upper,blue,1.65);dot(c,left,-lift+bend,5,blue);dot(c,right,peak,5,blue);
+      for(const k of [-111,111]){box(c,k-6,-6,12,12,blue);box(c,k-4,-4,8,8,white)}
+      cursor(c,right+(mx-624-right)*(1-drag),peak+(my-372-peak)*(1-drag),drag>.3);
+    }
     c.restore();
   }
-  c.save();c.translate(55+1115*ramp(b,4,14),490+sin(b*PI)*56);c.rotate(.52*sin(b));
-  fill(c,'M-32 -84 Q40 -82 71 -37 L63 56 Q13 79 -54 64 L-79 -12Z',acid);
-  line(c,'M-32 -84 Q40 -82 71 -37 L63 56 Q13 79 -54 64 L-79 -12L-25 -91 M-34 -43 l3 24 M24 -40 l6 22 M-16 23 Q11 4 39 29',ink,5);
-  const stride=40*sin(b*PI),k=57*a.beatPulse;
-  points(c,[-47,63,-50,109,-82+stride,123+k,-107+stride,124+k],ink,6);
-  points(c,[34,64,68,94,40-stride,143,74-stride,141],ink,6);c.restore();
-  if(b>3&&b<12){
-    const x=81+550*lock;
-    c.setLineDash([8,7]);line(c,'M'+x+' 0v744','#f444ae',2);c.setLineDash([]);
-    cursor(c,x,185+140*sin(PI*b/8),true);
-  }
-  label(c,'揃えたつもり。',32,694,21,col,600);type(c,'→',1037,597,163,108,col);
+  c.restore();
 }
-export const pathFiles=[dog,hill,calendar,packageTea,misfit];
+export const pathFiles=[dog,hill,calendar,packageTea,stare];

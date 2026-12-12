@@ -1,3 +1,4 @@
+import {mark} from './marks';
 import type { RenderInput } from '../../types';
 import { applyArtwork } from './artwork';
 import { box, cursor, dot, label } from './desk';
@@ -11,7 +12,7 @@ const mix = (x:number,y:number,t:number) => x + (y-x)*t;
 const step = (b:number,f:number,t:number) => ease((b-f)/(t-f));
 const inks = ['#ed2554','#255bfa','#9c36f3','#f17900','#008373','#dd266f','#5951de','#be3032'];
 const names = ['女雛','男雛','白酒','左大臣','ひし餅','右大臣','ぼんぼり','笛'];
-const titles = ['全員が編集中','オートレイアウト','無限プロトタイプ'];
+const titles = ['Multiplayer','Auto layout','Prototype'];
 const toolIcons = [
   'M4 2 L21 17 L13 16 L9 24 Z',
   'M7 2V24 M18 2V24 M2 7H23 M2 18H23',
@@ -31,13 +32,13 @@ function node(c:C,x:number,y:number,col:string,r=5) {
   box(c,x-r+2,y-r+2,2*r-4,2*r-4,'#fff');
 }
 export function bounds(c:C,x:number,y:number,w:number,h:number,col:string,title:string) {
-  c.strokeStyle=col; c.lineWidth=2; c.strokeRect(x,y,w,h);
-  label(c,title,x-3,y-18,16,col,600);
+  c.strokeStyle=col; c.lineWidth=1.4; c.strokeRect(x,y,w,h);
+  label(c,title,x-1,y-13,12,col,450);
   for(const xx of [x,x+w]) for(const yy of [y,y+h]) node(c,xx,yy,col);
 }
-function field(c:C,x:number,y:number,w:number,str:string,dark:boolean) {
-  box(c,x,y,w,31,dark?'#424245':'#f3f3f5',6);
-  label(c,str,x+11,y+16,14,dark?'#fff':'#353538',500);
+function field(c:C,x:number,y:number,w:number,str:string) {
+  box(c,x,y,w,27,'#3b3b3d',5);
+  label(c,str,x+9,y+14,11.5,'#fff',400);
 }
 
 // The mock inspector and the frame on the pasteboard derive their numbers
@@ -50,98 +51,122 @@ export interface FigFile {
   swatch:string;
 }
 function panels(c:C,i:number,file?:FigFile) {
-  const dark=i===2, bg=dark?'#29292c':'#fff', dim=dark?'#c6c6cc':'#77777c';
-  const text=dark?'#fafafa':'#202025', rule=dark?'#404042':'#e7e7eb';
-  const highlight=dark?'#143f62':'#e3f2ff';
-  const title=file?.title ?? titles[i]!;
-  box(c,0,0,1600,43,dark?'#1d1d20':'#e7e7e9');
-  ['#ff5e59','#ffbe2e','#2fc841'].forEach((col,j)=>dot(c,21+j*21,21,6.5,col));
-  box(c,112,5,292,38,bg,8); box(c,112,30,292,13,bg);
-  label(c,'◇',127,24,21,plum,700);
-  label(c,file?title+'　／　'+file.pages[0]:'雛祭_最終の最終　／　'+title,151,24,13,text,550);
-  label(c,'×　　 ＋',380,23,18,dim);
-  box(c,0,43,229,857,bg); box(c,228,43,1,857,rule);
-  box(c,1320,43,280,857,bg); box(c,1320,43,1,857,rule);
-  // Independent vector editor mark — four diamonds and a split nib.
-  c.save(); c.translate(26,71); c.rotate(Math.PI/4);
-  [cinnabar,plum,blue,'#18bb89'].forEach((col,j)=>box(c,-10+11*(j%2),-10+11*floor(j/2),10,10,col,2));
-  c.restore();
-  label(c,'⌄',47,68,15,dim); label(c,'◧',188,71,21,text);
-  label(c,(file?.title ?? '雛祭_最終の最終')+'　⌄',16,117,16,text,650);
-  label(c,'共同プロジェクト　／　下書き',16,142,12,dim);
-  field(c,10,167,79,'ファイル',dark); label(c,'アセット',104,183,14,dim,550);
-  stroke(c,new Path2D('M204 185L210 191M193 181a6 6 0 1 0 12 0a6 6 0 1 0 -12 0'),dim);
-  box(c,0,211,228,1,rule);
-  label(c,'ページ',16,238,14,text,650); label(c,'＋',192,238,18,text);
-  (file?.pages??titles).forEach((name,j)=>{
-    if((file?0:i)===j) box(c,9,260+j*33,210,32,rule,6);
-    label(c,'0'+(j+1)+'　  '+name,21,276+j*33,14,text,i===j?650:450);
+  const prototypeTab=i===2,bg='#29292b',dim='#adadb2';
+  const text='#efeff0',rule='#404042';
+  const highlight='#134264',purple='#c397ff';
+  const title=file?.title??'雛祭_最終の最終',pages=file?.pages??titles;
+  const txt=(s:string,x:number,y:number,col=text,w=400,size=11.5)=>label(c,s,x,y,size,col,w);
+  const chevron=(x:number,y:number)=>stroke(c,new Path2D('M'+x+' '+y+'l3 3 3 -3'),dim,1.15);
+  const plus=(x:number,y:number)=>{box(c,x-5,y,11,1,text);box(c,x,y-5,1,11,text);};
+  const heading=(s:string,y:number,add=false)=>{
+    box(c,1320,y-18,280,1,rule);
+    txt(s,1336,y,text,590,12);
+    if(add)plus(1576,y);
+  };
+  const input=(s:string,x:number,y:number,w:number,menu=false)=>{
+    field(c,x,y,w,s);if(menu)chevron(x+w-17,y+12);
+  };
+  c.lineCap='round';c.lineJoin='round';
+  box(c,0,0,1600,43,'#18181a');
+  ['#ff5e59','#ffbe2e','#2fc841'].forEach((col,j)=>dot(c,20+j*20,21,6,col));
+  stroke(c,new Path2D('M85 21l8 -7 8 7v8h-16v-8'),dim,1.4);
+  box(c,119,7,264,36,bg,8);box(c,119,27,264,16,bg);
+  box(c,134,18,13,13,'#13b68b',3);
+  stroke(c,new Path2D('M137 21l7 4-4 1-2 2z'),'white',1);
+  txt(title+'  /  '+pages[file?0:i],155,25,text,450);
+  txt('×',360,25,dim,400,15);plus(405,24);
+  box(c,0,43,229,857,bg);box(c,228,43,1,857,rule);
+  box(c,1320,43,280,857,bg);box(c,1320,43,1,857,rule);
+  // Monochrome mark and sidebar toggle at their actual toolbar scale.
+  mark(c,4,25,68,17,text);
+  chevron(40,67);stroke(c,new Path2D('M191 62h16v13h-16zM197 62v13'),text,1.3);
+  txt(title,16,103,text,600,13);chevron(22+c.measureText(title).width,102);
+  txt('Drafts',16,124,dim);box(c,56,115,40,17,highlight,4);txt('Free',64,124,blue,500,10.5);
+  field(c,10,145,44,'File');txt('Assets',67,159,dim,500);
+  stroke(c,new Path2D('M202 161l5 5M193 157a5 5 0 1 0 10 0a5 5 0 1 0-10 0'),dim,1.35);
+  box(c,0,183,228,1,rule);txt('Pages',16,203,text,600);plus(203,202);
+  pages.forEach((s,j)=>{
+    const on=(file?0:i)===j;
+    if(on)box(c,9,220+j*27,210,25,rule,5);
+    txt('0'+(j+1),19,233+j*27,dim);txt(s,45,233+j*27,text,on?550:400);
   });
-  box(c,0,371,228,1,rule); label(c,'レイヤー',16,396,14,text,650);
-  const layers=i===0?['共同編集','桃の花','花弁 05','花弁 04','花弁 03','花弁 02','花弁 01','花粉','日付','ひなまつり','紙']:
-    i===1?['入稿用','雛祭 / 繰り返し','タイトル','扇','雛祭 / 繰り返し','ひなあられ','桃','雛祭 / 繰り返し','日付','流し雛','背景']:
-      ['フロー 1','表紙','戻る','桃の花','戻る','次へ','ひなあられ','戻る','次へ','振り出し','戻る','次へ'];
-  (file?.layers??layers).forEach((name,j)=>{
-    const y=434+35*j, root=j===0||j===1||(i!==0&&j%3===0);
-    if (j===1) box(c,7,y-16,213,32,highlight,5);
-    const x=j===0?19:root?39:61;
-    if(root) label(c,'⌄',x-12,y-3,12,dim);
-    label(c,j===0?'#':root?'◇':i===2?'↗':'□',x,y,17,root&&j?plum:dim);
-    label(c,name,x+25,y+1,13,root&&j?dark?'#cb9aff':'#8328d8':text,root?600:450);
+  box(c,0,312,228,1,rule);txt('Layers',16,332,text,600);
+  stroke(c,new Path2D('M195 332l7 -4 7 4-7 4zM195 335l7 4 7 -4'),dim,1.25);
+  const layers=i===0?['Shared frame','Peach blossom','Petal 05','Petal 04','Petal 03','Petal 02','Petal 01','Pollen','Date','ひなまつり','Paper']:
+    i===1?['Print','雛祭 / Repeat','Title','Fan','雛祭 / Repeat','ひなあられ','Peach','雛祭 / Repeat','Date','流し雛','Background']:
+    ['Flow 1','Cover','Back','Peach blossom','Back','Next','ひなあられ','Back','Next','Start','Back','Next'];
+  (file?.layers??layers).forEach((s,j)=>{
+    const y=363+26*j,root=j<2||(i!==0&&j%3===0),x=j===0?24:root?43:62;
+    if(j===1)box(c,7,y-12,214,25,highlight,5);
+    if(root)chevron(x-12,y-2);
+    c.save();c.translate(x,y-6);c.scale(.5,.5);
+    stroke(c,toolIcons[j===0?1:root?7:j%3===2?4:2]!,root&&j?purple:dim,1.85);c.restore();
+    txt(s,x+21,y,root&&j?purple:text,root?500:400);
   });
-  box(c,1321,103,279,1,rule);
-  stroke(c,new Path2D('M1486 65L1499 73L1486 81Z'),text,1.8);
-  box(c,1511,55,73,36,blue,8); label(c,'共有',1547,74,15,'white',650,'center');
-  field(c,i===2?1414:1335,115,i===2?116:76,i===2?'プロトタイプ':'デザイン',dark);
-  label(c,i===2?'デザイン':'プロトタイプ',i===2?1336:1424,131,14,dim,600);
-  label(c,'100% ⌄',1531,131,13,text,600);
-  box(c,1321,158,279,1,rule);
-  label(c,i===2?'インタラクション':i===1?'オートレイアウト':'フレーム',1337,188,15,text,650);
-  label(c,'＋',1561,188,20,text);
-  if(i===2) {
-    field(c,1337,218,244,'クリック　　→　　次の画面　 ⌄',dark);
-    field(c,1337,258,244,'ドラッグ　　→　　前の画面　 ⌄',dark);
-    field(c,1337,298,244,'スマートアニメート　　  300 ms',dark);
-  } else {
-    field(c,1337,216,118,'X     0',dark);field(c,1463,216,118,'Y     0',dark);
-    field(c,1337,256,118,'W',dark);field(c,1463,256,118,'H',dark);
-    field(c,1337,296,118,'∠    0°',dark);field(c,1463,296,118,'⌗    0',dark);
+  stroke(c,new Path2D('M1476 64l10 7-10 7z'),text,1.5);chevron(1496,70);
+  box(c,1524,56,61,31,blue,7);label(c,'Share',1554,72,12,'white',520,'center');
+  box(c,1320,97,280,1,rule);
+  field(c,prototypeTab?1398:1331,105,prototypeTab?78:57,prototypeTab?'Prototype':'Design');
+  txt(prototypeTab?'Design':'Prototype',prototypeTab?1339:1403,119,dim,450);
+  txt('100%',1535,119);chevron(1573,118);
+  if(prototypeTab){
+    heading('Flow starting point',161,true);
+    input('▷     Flow 1',1336,180,248);
+    heading('Interactions',240,true);
+    input('On click              →      Next frame',1336,260,248,true);
+    input('On drag              →      Previous frame',1336,294,248,true);
+    heading('Animation',355);
+    input('Smart animate',1336,378,248,true);
+    input('Ease out',1336,412,121,true);input('300 ms',1463,412,121);
+    heading('Scroll behavior',474);
+    txt('Position',1337,505,dim);input('Scroll with parent',1422,491,162,true);
+    txt('Overflow',1337,539,dim);input('Both directions',1422,525,162,true);
+    heading('Prototype settings',586);
+    txt('Device',1337,620,dim);input('None',1422,606,162,true);
+    txt('Background',1337,654,dim);input('        1D1D20',1422,640,162);box(c,1429,646,15,15,'#1d1d20',3);
+    heading('Flows',704,true);txt('▷     Flow 1',1338,737);
+  }else{
+    heading('Frame',161);txt('◇      ⌗      ⋯',1502,161,dim,450,15);
+    heading('Position',200);
+    for(let j=0;j<6;j++){
+      const x=1336+j*41;
+      box(c,x,218,39,26,'#3b3b3d',4);c.save();c.translate(x+19,231);
+      if(j>2)c.rotate(tau/4);
+      const d=j%3-1;
+      box(c,7*d,-7,1,14,text);box(c,-4+2*d,-4,8,3,text);box(c,-3+3*d,1,6,3,text);c.restore();
+    }
+    input('X      0',1336,251,121);input('Y      0',1463,251,121);
+    input('∠     0°',1336,285,121,true);input('↔             ↕',1463,285,121);
+    heading(i===1?'Auto layout':'Layout',346,true);
+    txt('Dimensions',1337,372,dim,400,11);
+    input('W',1336,385,121,true);input('H',1463,385,121,true);
+    input(i===1?'↳    Wrap':'↔    Fixed',1336,419,121,true);
+    input(i===1?'Gap      2':'↕     Fixed',1463,419,121,true);
+    box(c,1337,459,12,12,text,3);stroke(c,new Path2D('M1340 465l2 2 4 -5'),'#242424',1.2);
+    txt('Clip content',1358,466);
+    heading('Appearance',503);txt('◉       ◇',1531,503,dim);
+    input('◐     100%',1336,522,121);input('╭      0',1463,522,121);
+    heading('Fill',581,true);
+    const swatch=file?.swatch??(i===1?'FFDB44':'FF4566');
+    input('         '+swatch,1336,601,130);box(c,1342,606,17,17,'#'+swatch,3);
+    input('100%',1470,601,61);txt('◉      −',1544,614,dim);
+    heading('Stroke',662,true);heading('Effects',706,true);
+    input('◒     Drop shadow',1336,726,196,true);txt('◉      −',1544,739,dim);
+    heading('Layout guides',786,true);heading('Export',828,true);
+    input('1x',1336,848,76,true);input('PNG',1418,848,114,true);txt('⋯      −',1544,861,dim);
   }
-  box(c,1321,350,279,1,rule);
-  label(c,i===2?'スクロール動作':'配置',1337,376,15,text,650);
-  if (i===2) field(c,1337,404,245,'垂直および水平　　　　　　⌄',dark);
-  else for(let j=0;j<6;j++){
-    const x=1340+j*42;
-    if(i===1&&j===1)box(c,x-3,401,32,33,highlight,4);
-    c.save();c.translate(x+12,417);
-    if(j>2)c.rotate(tau/4);
-    const d=j%3-1;
-    box(c,10*d,-11,1,23,text);box(c,-6+4*d,-7,12,5,text);box(c,-9+d,2,18,5,text); c.restore();
-  }
-  for(let j=0;j<4;j++){
-    const y=462+j*111;
-    box(c,1321,y,279,1,rule);
-    label(c,(dark?['接続','アニメーション','背景','デバイス']:['塗り','線','エフェクト','エクスポート'])[j]!,1337,y+27,15,text,650);
-    label(c,'＋',1561,y+27,20,text);
-    const swatch=file?.swatch ?? (i===1?'FFDB44':'FF4566');
-    const row=(dark?['次のフレーム','イーズアウト','1D1D20','なし 　　　　　　　　　　　 ⌄']:
-      ['　　　 '+swatch+'　　　　100 %','中央　　　　　　　　　　　1','ドロップシャドウ　　　　　 ⌄','1x　　　　　PNG　　　　　 ⌄'])[j]!;
-    field(c,1337,y+53,244,row,dark);
-    if(!dark&&!j) box(c,1344,y+59,20,20,'#'+swatch,4);
-  }
-  // Floating toolbar stays screen-fixed while the board rushes past.
-  c.save();c.shadowColor='#1113';c.shadowBlur=24;c.shadowOffsetY=6;
-  box(c,529,814,484,65,bg,16);c.restore();
-  c.lineJoin='round'; c.lineCap='round';
+  c.save();c.shadowColor='#1113';c.shadowBlur=16;c.shadowOffsetY=4;
+  box(c,572,828,404,49,bg,13);c.restore();
   toolIcons.forEach((p,j)=>{
-    const x=555+j*54;
-    if(!j)box(c,x-17,825,46,43,blue,9);
-    c.save(); c.translate(x-6,834);
+    const x=591+j*45;
+    if(!j)box(c,579,835,34,35,blue,7);
+    c.save();c.translate(x-6,844);c.scale(.68,.68);
     if(!j){c.fillStyle='white';c.fill(p);}
     stroke(c,p,j?text:'white',1.8);c.restore();
-    if(j!==4&&j!==7)label(c,'⌄',x+23,842,11,j?dim:'white');
+    if(j!==4&&j!==7)chevron(x+16,851);
   });
-  box(c,970,826,1,42,rule); label(c,'❖',982,847,22,plum);
+  box(c,935,840,1,25,rule);
+  stroke(c,new Path2D('M952 847l-6 5 6 5M961 847l6 5-6 5M955 859l4-14'),text,1.35);
 }
 
 const cinnabar='#f73326';
@@ -152,8 +177,8 @@ export function remote(c:C,x:number,y:number,k:number,scale:number,angle:number,
   c.save(); c.rotate(angle);c.fillStyle=col;c.fill(arrow);stroke(c,arrow,'white',1.8);c.restore();
   if(name) {
     const name=names[k%8]!;
-    box(c,23,25,25+17*name.length,31,col,7);
-    label(c,name,35,41,16,'#fff',650);
+    box(c,23,25,20+14*name.length,26,col,7);
+    label(c,name,33,39,13,'#fff',500);
   }
   c.restore();
 }
@@ -166,7 +191,7 @@ function people(b:number) {
 function shared(c:C,b:number,a:RenderInput) {
   const bloom=step(b,6,12), stamp=step(b,12,12.36), count=people(b);
   const size=280+13*a.beatPulse+18*a.bass;
-  bounds(c,430,89,688,688,blue,'#　春　／　共同編集');
+  bounds(c,430,89,688,688,blue,'#   春   /   Multiplayer');
   box(c,431,90,686,686,stamp>.5?cinnabar:paper);
   c.save();c.translate(774,425);
   const path=new Path2D();
@@ -267,9 +292,9 @@ function reflow(c:C,b:number,a:RenderInput) {
     }else imprint(c,word,'900 160px '+(word==='03'?grotesk:gothic),cx-w*size/2,cy-height*size/2,w*size,height*size,fg);
   }
   c.restore();
-  bounds(c,x,y,width,h,blue,'#　自動レイアウト　／　折り返し');
-  box(c,x+width/2-58,y+h+15,116,31,blue,6);
-  label(c,Math.round(width)+' × 605',774,y+h+31,16,'white',600,'center');
+  bounds(c,x,y,width,h,blue,'#   Auto layout   /   Wrap');
+  box(c,x+width/2-44,y+h+10,88,23,blue,5);
+  label(c,Math.round(width)+' × 605',774,y+h+22,12,'white',500,'center');
   const end=x+width;
   node(c,end,415,blue,7);
   cursor(c,end,415,p>0&&p<1);
@@ -316,7 +341,7 @@ function prototype(c:C,b:number,a:RenderInput) {
       const h=w*1.27;
       const color=palette[(k+j)%6]!,ink=color===palette[1]?paper:black;
       box(c,-w*.5,-h*.5,w,h,color);
-      if(spread<.3)label(c,'0'+(k+1)+' / フレーム',-w*.5,-h*.5-18,14,'white',600);
+      if(spread<.3)label(c,'0'+(k+1)+' / Frame',-w*.5,-h*.5-12,12,'white',450);
       const s=w*.37;
       if(k%2===0) {
         for(let z=0;z<5;z++) {
@@ -350,8 +375,7 @@ let chrome:HTMLCanvasElement | undefined;
 let cached='';
 export function figBoard(c:C,i:number,b:number,draw:()=>void,file?:FigFile) {
   c.save();
-  const dark=i===2;
-  box(c,0,0,1600,900,dark?'#141416':'#ededf0');
+  box(c,0,0,1600,900,'#141416');
   const id=file?.title ?? String(i);
   if(!chrome||cached!==id){
     chrome??=document.createElement('canvas');
@@ -365,12 +389,12 @@ export function figBoard(c:C,i:number,b:number,draw:()=>void,file?:FigFile) {
   const num=file?2:i===0?people(b):i===1?3:2;
   for(let k=0;k<Math.min(num,4);k++) {
     const x=1350+k*25;
-    dot(c,x,73,17,dark?'#29292c':'#fff');dot(c,x,73,15,inks[k]!);
-    label(c,num>4&&k===3?'+'+(num-3):names[k]![0]!,x,74,num>4&&k===3?10:14,'white',650,'center');
+    dot(c,x,73,14,'#29292c');dot(c,x,73,12.5,inks[k]!);
+    label(c,num>4&&k===3?'+'+(num-3):names[k]![0]!,x,74,num>4&&k===3?9:11,'white',500,'center');
   }
-  if(!dark){
-    label(c,file?String(file.size[0]):i===0?'688':String(Math.round(placement(b).width)),1376,272,14,'#25252a');
-    label(c,file?String(file.size[1]):i===0?'688':'605',1502,272,14,'#25252a');
+  if(i!==2){
+    label(c,file?String(file.size[0]):i===0?'688':String(Math.round(placement(b).width)),1367,399,11.5,'#efeff0');
+    label(c,file?String(file.size[1]):i===0?'688':'605',1494,399,11.5,'#efeff0');
   }
   c.restore();
 }

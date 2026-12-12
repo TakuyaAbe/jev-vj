@@ -67,15 +67,15 @@ function stop() {
   if(source==='native') native?.audioInput?.postMessage('stop');
   source='none'; previous=level=silent; last=onset=-1;
   engine?.stop(); tracker.reset(); loading=false;
-  status('音源なし');
+  status('No input');
 }
 function devices(list:Device[]) {
   const id=device.value, previous=device.selectedOptions[0]?.label;
-  device.replaceChildren(new Option('既定の入力',''));
+  device.replaceChildren(new Option('Default Input',''));
   for(const item of list) if(item.id) device.add(new Option(item.label,item.id));
   // Never silently substitute the built-in microphone for a missing mixer.
   if(id&&!list.some(d=>d.id===id)){
-    const missing=new Option((previous||'入力機器').replace(/（未接続）$/,'')+'（未接続）',id);
+    const missing=new Option((previous||'Device').replace(/ · Offline$/,'')+' · Offline',id);
     missing.disabled=true; device.add(missing);
   }
   device.value=id;
@@ -85,7 +85,7 @@ async function refresh() {
   if(native?.audioInput) return native.audioInput.postMessage('list');
   if(!navigator.mediaDevices?.enumerateDevices) return;
   try {devices((await AudioEngine.inputDevices()).map(d=>({id:d.deviceId,label:d.label})))}
-  catch {notice('機器を取得できません。入力の許可を確認してください。')}
+  catch {notice('Check microphone access to list devices.')}
 }
 window.macvjInput=(type,value)=>{
   if(type==='devices') return devices(value as Device[]);
@@ -98,7 +98,7 @@ window.macvjInput=(type,value)=>{
 async function start(kind:'input'|'demo'|'file',file?:File) {
   if(loading||kind==='input'&&device.selectedOptions[0]?.disabled) return;
   stop(); notice(''); loading=true;
-  status('接続中…');
+  status('Connecting…');
   if(kind==='input'&&native?.audioInput){
     source='native'; native.audioInput.postMessage('start:'+device.value);
     return;
@@ -114,12 +114,12 @@ async function start(kind:'input'|'demo'|'file',file?:File) {
       await a.startMic(device.value||undefined,signal);
       if(signal.aborted) return;
       connectedAt=now();
-      source='browser'; status(device.selectedOptions[0]?.text??'外部入力');
+      source='browser'; status(device.selectedOptions[0]?.text??'External Input');
       void refresh();
     } else if(kind==='demo'){
       await a.playBuffer(demo??=renderDemoTrack(a.ctx.sampleRate),'demo',0,signal);
       if(signal.aborted) return;
-      source=kind; status('デモ音源');
+      source=kind; status('Demo');
     } else if(file){
       await a.playFile(file,signal);
       if(signal.aborted) return;
@@ -127,7 +127,7 @@ async function start(kind:'input'|'demo'|'file',file?:File) {
     }
   } catch(e) {
     if(!signal.aborted){
-      stop(); notice('音源を開始できません。入力の許可や形式を確認してください。 '+String(e));
+      stop(); notice('Audio failed. Check permission or format. '+String(e));
     }
   } finally {if(!signal.aborted){pending=undefined; loading=false; buttons()}}
 }
@@ -165,7 +165,7 @@ export function setupSound() {
 
 export function readSound(t:number) {
   if(connectedAt>=0&&t-Math.max(connectedAt,last)>3){
-    stop(); notice('音声データが届きません。機器の接続を確認して、外部入力を再開してください。');
+    stop(); notice('No audio signal. Reconnect the device and restart input.');
   }
   const active=source!=='none'&&last>=0&&t-last<.35;
   const v=active?level:silent;

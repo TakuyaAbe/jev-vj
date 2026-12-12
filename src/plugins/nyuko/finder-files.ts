@@ -1,14 +1,18 @@
 import type { RenderInput } from '../../types';
-import { home } from './desktop';
+import {home,finderBar} from './desktop';
+import {nocturne} from './nocturne';
+import {drawSculpture} from './blender';
+import corridor from '../spring/bonbori.scene';
+import {floating} from './floating';
 import { applyArtwork } from './artwork';
 import { type C, box, cursor, dot, ellipse, fade, fill, gothic, ink, label, line, mincho, paper, points, ramp, TAU, type } from './print-tools';
 
 export const finderFiles = [
   ['クイックルック・巡回展','スペースキーで開いたポスターが、拍ごとに手前へせり出す'],
   ['タグ・七色の音階','タグの丸がファイルから離れ、音に合わせて光る譜面になる'],
-  ['AirDrop・折り鶴','仲間のアイコンをめがけ、紙の鶴が電波の輪を飛び越える'],
+  ['折り鶴','仲間のアイコンをめがけ、紙の鶴が電波の輪を飛び越える'],
   ['カラム表示・春の短冊','フォルダをたどると列の隙間から雛の字が現れる'],
-  ['伸びる猫.zip','ファスナーから一筆描きの猫がのびのびと踊り出す'],
+  ['夜光標本.tif','波紋を追う一尾。鱗が開き、針先が口元へ吸い込まれる'],
 ] as const;
 const {sin,cos,PI,abs,floor}=Math;
 const red='#ff3424',blue='#163bda',pink='#ffa6cb',yellow='#ffea32',black='#191828';
@@ -20,15 +24,11 @@ function ring(c:C,x:number,y:number,r:number,col:string,w:number){
   c.beginPath();c.arc(x,y,r,0,TAU);c.lineWidth=w;c.strokeStyle=col;c.stroke();
 }
 function frame(c:C,title:string,p:number,night=false){
-  const fg=night?'#fff':black;
   c.translate(800,429-22*p);c.scale(1+.48*p,1+.48*p);c.translate(-600,-355);
   c.save();c.shadowColor='#14103277';c.shadowOffsetY=22;c.shadowBlur=56;
   box(c,0,0,1200,710,night?'#201f2bea':'#fbfaff',20);c.restore();
   c.beginPath();c.roundRect(0,0,1200,710,20);c.clip();
-  tagColors.slice(0,3).forEach((col,k)=>dot(c,28+k*25,30,8,k===2?'#2ac857':col));
-  label(c,'‹   ›',119,26,34,fg);
-  label(c,title,190,30,20,fg,720);
-  label(c,'▦    ☷    ◫    ⊞      ⌄        ◌        ⌕   検索',1163,30,19,fg,500,'right');
+  finderBar(c,title,night);
   box(c,0,59,1200,1,night?'#ffffff26':'#dedde8');
   c.beginPath();c.rect(0,60,1200,650);c.clip();
 }
@@ -106,19 +106,19 @@ function quick(c:C,b:number,a:RenderInput){
 
 function tags(c:C,b:number,a:RenderInput){
   const p=span(b),q=beat(b,a),u=span(b,5,9,12,15);
-  frame(c,'すべてのタグ',p,true);
+  frame(c,'All Tags',p,true);
   box(c,0,60,1200,650,'#111021');
-  const names=['赤','オレンジ','イエロー','グリーン','ブルー','パープル','グレー'];
+  const names=['Red','Orange','Yellow','Green','Blue','Purple','Gray'];
   c.save();c.globalAlpha=1-p;
   box(c,0,60,231,650,'#353442');
-  label(c,'タグ',28,102,16,'#aaaabb',600);
-  names.forEach((t,k)=>label(c,t,79,151+k*74,19));
-  label(c,'名前',315,103,16);label(c,'タグ',908,103,16);
+  label(c,'Tags',28,102,16,'#aaaabb',600);
+  names.forEach((t,k)=>label(c,t,79,151+k*74,14));
+  label(c,'Name',315,103,16);label(c,'Tags',908,103,16);
   for(let j=0;j<14;j++){
     const y=148+j*39;
     if(j%2===0)box(c,243,y-19,949,38,'#ffffff09',7);
     box(c,275,y-13,20,26,paper,2);box(c,277,y-9,16,17,tagColors[j%7]!);
-    label(c,'色校正_第'+(j+1)+'稿.pdf',315,y,17);
+    label(c,'色校正_第'+(j+1)+'稿.pdf',315,y,13.5);
     label(c,(j*61+104)+' KB',1154,y,15,'#aaaabb',400,'right');
   }
   c.restore();
@@ -155,7 +155,7 @@ function crane(c:C,x:number,y:number,r:number,angle:number,flap:number,col:strin
 }
 function drop(c:C,b:number,a:RenderInput){
   const p=span(b,3,7,12,16),q=beat(b,a);
-  frame(c,'AirDrop',p,true);
+  frame(c,'Send Files',p,true);
   c.fillStyle=fade(c.createLinearGradient(0,60,0,710),'#060f4a','#1742cb','#55c9fc');c.fillRect(0,60,1200,650);
   for(let i=0;i<11;i++){
     const r=((i+b/2)%11)*66;
@@ -183,7 +183,7 @@ function drop(c:C,b:number,a:RenderInput){
     if(j%2)ellipse(c,x+2,y-21,14,6,black,.2*sin(j));
     if(j%3===0){ring(c,x-6,y-10,4,black,1.3);ring(c,x+6,y-10,4,black,1.3)}
     if((floor(b)%6)===j)ring(c,x,y,49+q*7,paper,4);
-    label(c,['製本室','図書室','印刷所','編集部','同級生','先生'][j]!,x,y+62,16,'#fff',640,'center');
+    label(c,['Bindery','Library','Print Lab','Editors','Studio','Tutor'][j]!,x,y+62,13,'#fff',500,'center');
   }
   ring(c,600,393,82,'#d5f3ff',2);
   dot(c,600,393,66,'#fff');
@@ -191,7 +191,7 @@ function drop(c:C,b:number,a:RenderInput){
     c.beginPath();c.arc(600,390,11+11*j,.71*PI,2.29*PI);c.strokeStyle=blue;c.lineWidth=5;c.stroke();
   }
   fill(c,'M600 410l-17 25h34Z',blue);
-  label(c,'送信中…',600,504,20,'#fff',650,'center');
+  label(c,'Sending…',600,504,14,'#fff',500,'center');
 }
 
 function columns(c:C,b:number,a:RenderInput){
@@ -222,83 +222,42 @@ function columns(c:C,b:number,a:RenderInput){
       box(c,22,top-11,13,7,'#198bff',2);
       box(c,22,top-8,27,18,'#40baff',3);
       if(j%6===0||j%6===5)label(c,'›',273,top,25,black);
-      if(j%6>0&&j%6<4)label(c,titles[(k+group*3+16)%16]!,63,top,18,selected&&group===3?'white':black);
+      if(j%6>0&&j%6<4)label(c,titles[(k+group*3+16)%16]!,63,top,14,selected&&group===3?'white':black);
     }
     c.restore();
   }
   if(p<.5)cursor(c,144+300*(floor(b*2)%4),85+40*(floor(b)+2*(floor(b*2)%4)),true);
 }
 
-// A single elastic stroke, from the tip of the tail to the very last whisker.
-function cat(c:C,b:number,a:RenderInput){
-  const q=beat(b,a),t=b*PI/2;
-  c.save();c.translate(812,466-45*q);c.rotate(.11*sin(t));
-  c.transform(1.08-.1*q,0,.19*sin(t),1+.23*q,0,0);
-  const tail=-348+92*cos(t);
-  const paw=208-85*sin(t);
-  const path='M-1030 132 C-642 304 -639 -242 -443 -221 C-214 -197 '+tail+' -8 -423 -62 C-558 -152 -427 -272 -321 -171 C-236 -90 -205 -89 -216 58 '+
-    'C-250 210 -385 227 -294 266 C-202 308 -162 156 -124 127 S-119 311 -20 264 Q24 239 -28 213 Q-97 161 -47 121 '+
-    'C37 76 96 131 131 108 Q155 102 139 223 C126 307 265 265 203 206 Q182 190 215 81 '+
-    'C231 8 356 '+paw+' 387 51 C421 -15 330 41 291 -51 Q431 -67 377 -193 L361 -302 Q344 -333 267 -243 Q175 -266 128 -227 '+
-    'Q22 -342 43 -219 Q-30 -111 64 -72 C-106 -222 -341 -26 -220 -52 C-98 -80 172 45 169 -127 C146 -67 207 -72 217 -121 Q221 -145 200 -131 '+
-    'Q204 -91 235 -92 C311 -94 242 -140 336 -130 Q696 -75 1030 -219';
-  c.lineJoin='round';c.lineCap='round';
-  line(c,path,ink,13);
-  for(const x of [119,276]){
-    ellipse(c,x,-169,10,21*(1-.85*ramp(q,.75,1)),ink);
-    ellipse(c,x,-125,25,11,red,.21*sin(t));
+const pieces=[quick,tags,drop,columns];
+// The fallback is per scene. An unavailable model must not silence the other film.
+const unavailable=new Set<number>();
+function viewer(c:C,i:number,b:number,a:RenderInput){
+  frame(c,i===4?'夜光標本.tif':i===6?'雛の渡し.usdz':'雪洞回廊.mov',span(b,2,7,13,16)*.67,true);
+  c.save();c.translate(0,60);
+  if(i===4)nocturne(c,b,a);
+  else {
+    const lamp=i===7;
+    if(!unavailable.has(i)){
+      c.save();
+      try{
+        if(lamp)corridor.render(c,{...a,w:1200,h:650,palette:{bg:'#060311',a:'#ed0d36',b:'#2f178a',c:'#ffdab5'}});
+        else floating(c,b,a);
+      }catch(e){unavailable.add(i);console.warn('3D preview unavailable',e)}
+      finally{c.restore()}
+    }
+    if(unavailable.has(i)){
+      c.save();c.scale(1200/1280,650/686);drawSculpture(c,lamp,b,a);c.restore();
+    }
   }
   c.restore();
+  applyArtwork(c,0,60,1200,650);
 }
-function unzip(c:C,b:number,a:RenderInput){
-  const p=span(b,1,7,12,16),q=beat(b,a);
-  const zoom=span(b,1,3,13,16);
-  c.translate(800,415+35*zoom);const z=.31+.7*zoom;c.scale(z,z);c.translate(-800,-450);
-  c.save();c.shadowBlur=60;c.shadowColor='#21203a55';box(c,0,0,1600,900,paper,59);c.restore();
-  c.save();
-  c.beginPath();c.roundRect(0,0,1600,900,59);c.clip();
-  box(c,0,0,1600,900,yellow);
-  for(let j=0;j<51;j++){
-    const t=(j*.193+b/8)%1;
-    const x=(j*67+100*sin(t*7+j)+1750)%1750-75,y=1000*t-50;
-    c.save();c.translate(x,y);c.rotate(j+t*6);
-    for(let k=0;k<5;k++){
-      c.rotate(TAU/5);ellipse(c,0,-13,7+q*4,14,j%3?pink:paper);
-    }
-    dot(c,0,0,5,red);c.restore();
-  }
-  cat(c,b,a);
-  if(p>0)applyArtwork(c,0,0,1600,900);
-  const pull=116+1760*p;
-  for(const s of [-1,1]){
-    c.save();c.translate(800,0);c.scale(s,1);
-    const edge=(y:number)=>Math.max(0,pull-y)*(.1+.89*p);
-    c.beginPath();c.moveTo(0,970);c.lineTo(0,pull);c.lineTo(edge(-70),-70);c.lineTo(900,-70);c.lineTo(900,970);
-    c.closePath();c.fillStyle='#f0f0f5';c.fill();
-    c.lineWidth=72;c.strokeStyle=black;c.stroke();
-    for(let j=0;j<31;j++){
-      const y=j*31+(s<0?15:0);
-      box(c,edge(y)-3,y,31,15,paper,3);
-    }
-    c.restore();
-  }
-  if(p<.55){
-    box(c,721,pull-112,158,180,'#898d9e',28);box(c,748,pull-108,104,240,'#d5d6df',24);
-    box(c,771,pull+23,58,77,black,14);
-    cursor(c,800,pull+55,true);
-  }
-  c.restore();
-  if(zoom<1){
-    c.globalAlpha=1-zoom;
-    box(c,488,928,624,107,'#067aff',22);
-    label(c,'伸びる猫.zip',800,979,74,'white',680,'center');
-  }
-}
-const pieces=[quick,tags,drop,columns,unzip];
 export function drawFinderFile(c:C,i:number,b:number,a:RenderInput):void{
   b=(b%16+16)%16;
   c.save();
   home(c,b,0,-1,a);
-  pieces[i]!(c,b,a);
+  if(i>=4)viewer(c,i,b,a);
+  else pieces[i]!(c,b,a);
   c.restore();
 }

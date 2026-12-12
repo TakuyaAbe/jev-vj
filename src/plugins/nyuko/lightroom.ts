@@ -1,7 +1,9 @@
+import {mark} from './marks';
 import type { RenderInput } from '../../types';
 import { applyArtwork } from './artwork';
 import { springPrint, menuPrint } from './lightroom-print';
-import { type C, box, cursor, dot, fade, label } from './print-tools';
+import { drawSculpture } from './blender';
+import { type C, box, cursor, dot, fade, label, line, points } from './print-tools';
 
 export const lightroomFiles = [
   ['露光量・銀残し','低音が光を増幅する。色を抑えて黒を締めた銀残しのルック'],
@@ -16,7 +18,7 @@ let fileName='';
 let source:C|undefined,probe:C|undefined,menu:C|undefined,proof:C|undefined;
 const previews:C[]=[];
 const bins=[new Float32Array(104),new Float32Array(104),new Float32Array(104)];
-const looks=['銀残し','夜桜','赤フィルター','虹の光漏れ','反転','餅ピザ現像'];
+const looks=['Bleach Bypass','Cherry Blossom','Red Filter','Light Leak','Solarize','Mochi Pizza','Vermilion Plate','Lantern Glow'];
 const {sin,cos,PI,min,max,round,floor}=Math;
 const white='#efefef',light='#b8b8ba',body='#313133',grey='#212123',black='#151516';
 export function setLightroomPhoto(photo:Photo|null,name:string):void{
@@ -76,6 +78,12 @@ function curves(i:number,p:number,b:number){
           v=(x*(1-inv)+(1-x)*inv)*.64+solar*(.28+.34*p);
           break;
         }
+        case 6:case 7:{
+          const low=(i===6?[.018,.033,.14]:[.07,.018,.13])[k]!;
+          const high=(i===6?[.58,.91,1]:[.54,.79,.91])[k]!;
+          v=low+(high-low)*Math.pow(x,1.34)*(.86-.21*p);
+          break;
+        }
         default:v=(x-.5)*1.13+.54+[.06,.02,-.09][k]!*p;
       }
       lut[k]![j]=255*v;
@@ -94,7 +102,7 @@ function develop(c:C,i:number,b:number,p:number){
   const {width:w,height:h}=c.canvas;
   const pix=c.getImageData(0,0,w,h),d=pix.data;
   const [r,g,bv]=lut;
-  if(i===0||i===1||i===2){
+  if(i===0||i===1||i===2||i>=6){
     const saturation=i===0?.26:i===1?.21:0;
     const red=i===2?.5+p*.43:.255,green=i===2?.97-red:.69;
     for(let k=0;k<d.length;k+=4){
@@ -109,6 +117,35 @@ function develop(c:C,i:number,b:number,p:number){
   }
   c.putImageData(pix,0,0);
   if(i===3)leak(c,w,h,b,p);
+}
+let plate:C|undefined,screen:C|undefined;
+function expose(c:C,lamp:boolean,b:number,a:RenderInput,p:number){
+  const {width:w,height:h}=c.canvas;
+  plate??=sheet(1280,686);
+  drawSculpture(plate,lamp,b,a);
+  const scale=min(h/686*1.13,w/(lamp?490:842)*1.1);
+  const x=w*(.5+(lamp?.18:.064)*sin(PI*b/8))-640*scale;
+  const y=(h-686*scale)*.5;
+  c.save();
+  c.globalCompositeOperation='screen';c.globalAlpha=.66+p*.31;
+  c.drawImage(plate.canvas,x,y,1280*scale,686*scale);
+  // Ink dots are sampled from this frame, so shadows in a portrait or a
+  // live source become a moving second plate over the sculpture.
+  const n=8+round(3*a.bass);
+  screen??=sheet(130,76);
+  const grid=screen;
+  const cols=Math.ceil(w/n),rows=Math.ceil(h/n);
+  grid.drawImage(c.canvas,0,0,cols,rows);
+  const rgb=grid.getImageData(0,0,cols,rows).data;
+  c.globalCompositeOperation='source-over';c.globalAlpha=.56+.22*p;
+  c.fillStyle=lamp?'#20072e':'#0c1539';c.beginPath();
+  for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
+    const idx=(j*cols+k)*4,light=(rgb[idx]!+2*rgb[idx+1]!+rgb[idx+2]!)/1020;
+    const xx=(k+.25+.5*(j%2))*n,yy=(j+.5)*n;
+    const r=(1-light)*n*(.32+.16*cos(xx*.012+yy*.016-b*PI/2));
+    if(r>.36){c.moveTo(xx+r,yy);c.arc(xx,yy,r,0,PI*2)}
+  }
+  c.fill();c.restore();
 }
 function histogram(c:C,photo:HTMLCanvasElement){
   probe??=sheet(97,60);probe.drawImage(photo,0,0,97,60);
@@ -127,9 +164,24 @@ function histogram(c:C,photo:HTMLCanvasElement){
   }
   c.restore();
 }
-function header(c:C,x:number,w:number,y:number,title:string){
-  box(c,x,y,w,34,grey);box(c,x,y,w,1,'#525254');
-  label(c,'▼',x+14,y+17,12,light);label(c,title,x+w-14,y+17,16,white,620,'right');
+function text(c:C,t:string,x:number,y:number,size=11.5,col=light,align:CanvasTextAlign='left'){
+  label(c,t,x,y,size,col,400,align);
+}
+function header(c:C,x:number,w:number,y:number,title:string,open=true){
+  const left=x===0,tx=x+(left?13:w-14);
+  box(c,x,y,w,28,'#29292b');box(c,x,y,w,1,'#515152');
+  box(c,x,y+27,w,1,'#191919');
+  points(c,open?[tx-4,y+11,tx+4,y+11,tx,y+17]:[tx-3,y+10,tx+3,y+14,tx-3,y+18],'#c1c1c2');
+  text(c,title,x+(left?26:w-27),y+14,13,'#e6e6e6',left?'left':'right');
+  if(left&&title!=='Navigator')text(c,'+',x+w-14,y+13,16,light,'center');
+}
+function tool(c:C,d:string,x:number,y:number,col='#c9c9c9'){
+  c.save();c.translate(x,y);c.lineJoin='round';c.lineCap='round';
+  line(c,d,col,1.45);c.restore();
+}
+function button(c:C,x:number,y:number,w:number,title:string){
+  box(c,x,y,w,25,'#1d1d1f',3);box(c,x+1,y+1,w-2,23,'#444446',2);
+  text(c,title,x+w/2,y+13,12,'#e2e2e2','center');
 }
 function fit(c:C,photo:Photo,x:number,y:number,w:number,h:number){
   const [pw,ph]=dimensions(photo);
@@ -138,66 +190,107 @@ function fit(c:C,photo:Photo,x:number,y:number,w:number,h:number){
 }
 function navigator(c:C,photo:Photo,name:string,i:number,p:number){
   box(c,0,49,223,675,body);
-  header(c,0,223,50,'ナビゲーター');
-  box(c,10,94,203,134,grey);fit(c,photo,12,96,199,130);
-  label(c,'全体      フィット      100%   ▾',16,249,14,light);
-  header(c,0,223,269,'プリセット');
-  label(c,'▾   ユーザープリセット',13,323,15,white);
-  looks.forEach((name,j)=>{
-    const y=358+31*j;
-    if(i===j)box(c,4,y-15,215,30,'#68686c');
-    label(c,'◈',27,y,13,i===j?white:light);
-    label(c,'0'+(j+1)+'    '+name,52,y,15,i===j?white:light,520);
+  header(c,0,223,50,'Navigator');
+  text(c,'FIT    FILL    100%    ▾',211,64,10,'#aeaeae','right');
+  box(c,10,88,203,134,grey);fit(c,photo,12,90,199,130);
+  header(c,0,223,232,'Presets');
+  text(c,'Amount',27,278);box(c,81,277,94,2,black);dot(c,81+94*p,278,3.6,white);
+  text(c,String(round(100*p)),205,278,11,white,'right');
+  text(c,'▸    Favorites',16,303);text(c,'▸    Adaptive: Portrait',16,324);
+  text(c,'▾    User Presets',16,345,12,white);
+  looks.forEach((title,j)=>{
+    const y=363+16*j;
+    if(i===j)box(c,4,y-8,215,16,'#5a5a5d');
+    text(c,'0'+(j+1)+'   '+title,41,y,11.5,i===j?white:light);
+    if(i===j)text(c,'★',204,y,11,'#dedede','right');
   });
-  header(c,0,223,545,'スナップショット');
-  header(c,0,223,579,'ヒストリー');
-  label(c,'現像設定     '+round(100*p)+' %',24,638,15);
-  label(c,name.slice(0,20),24,671,14,light);
-  box(c,12,688,198,28,'#444447',3);label(c,'読み込み …',111,702,15,white,550,'center');
+  header(c,0,223,484,'Snapshots',false);
+  header(c,0,223,512,'History');
+  box(c,4,545,215,21,'#535356');
+  text(c,'Preset: '+looks[i]!,16,556,11.5,white);
+  text(c,'Update Settings',16,578);text(c,round(100*p)+'%',202,578,11,light,'right');
+  text(c,'Import',16,601);text(c,name.length>14?'…'+name.slice(-13):name,208,601,10.5,light,'right');
+  header(c,0,223,618,'Collections',false);
+  header(c,0,223,646,'Publish Services',false);
+  button(c,8,688,100,'Copy…');button(c,114,688,100,'Paste');
 }
 function controls(c:C,i:number,p:number,b:number,photo:HTMLCanvasElement,hasInput:boolean){
-  box(c,1286,49,314,675,body);header(c,1286,314,50,'ヒストグラム');
+  box(c,1286,49,314,675,body);header(c,1286,314,50,'Histogram');
   box(c,1304,95,269,106,'#18181a');
   for(let j=1;j<5;j++)box(c,1304+j*54,95,1,105,'#333');
-  histogram(c,photo);
-  label(c,'◩',1308,105,15,light);label(c,'◪',1556,105,15,light);
-  label(c,hasInput?'オリジナル     RGB     フィット':'プレビュー     RGB     フィット',1310,218,14,light);
-  label(c,'☷      ◫      ◒      ⊙      ◌      ⚙',1311,253,23);
-  header(c,1286,314,275,'基本補正');
-  label(c,'プロファイル',1301,332,14,light);label(c,looks[i]!,1571,332,15,white,540,'right');
+  // Double exposures meter the original negative, before the second plate.
+  histogram(c,i>=6&&proof?proof.canvas:photo);
+  for(const x of [1305,1558]){
+    box(c,x,96,13,13,'#161616',2);
+    points(c,[x+2,106,x+6,99,x+11,106],'#b8b8b9');
+  }
+  text(c,hasInput?'Original':'Smart Preview',1305,215,11);
+  text(c,photo.width+' × '+photo.height+' px       RGB',1572,215,11,light,'right');
+  box(c,1295,229,295,1,'#1e1e20');
+  const tools=[
+    'M-9 -6H9M-9 0H9M-9 6H9M-3 -9V-3M4 -3V3M-4 3V9',
+    'M-10 -6H6V10M-6 -10V6H10M-3 3L3 -3',
+    'M-10 3L2 -9L9 -2L-3 10Z M-5 -2L2 5M-4 10H10',
+    'M-11 0Q0 -14 11 0Q0 14 -11 0ZM4 0A4 4 0 1 1-4 0A4 4 0 1 1 4 0',
+    'M9 0A9 9 0 1 1-9 0A9 9 0 1 1 9 0',
+  ];
+  tools.forEach((d,j)=>{
+    const x=1330+56*j;
+    c.save();if(j===4)c.setLineDash([2,2]);
+    tool(c,d,x,248,j===(i===3?4:0)?white:'#acacaf');c.restore();
+    if(j===(i===3?4:0))box(c,x-12,263,24,2,white);
+  });
+  header(c,1286,314,270,'Basic');
+  text(c,'Profile',1303,313);text(c,i===2?'Monochrome':'Color',1377,313,11.5,white);
+  tool(c,'M-7 -6H-1V0H-7ZM2 -6H8V0H2ZM-7 3H-1V9H-7ZM2 3H8V9H2Z',1569,311);
+  text(c,'WB',1303,335);text(c,'Custom   ▾',1377,335,11.5,white);
+  tool(c,'M-8 7L-5 2L4 -7L8 -3L-1 6ZM1 -7L9 1',1569,334);
   const values=[i===5?p:i===1?.42-.33*p:.51,i===1?.63+.35*p:.51,i===0?p:.52,
     i===2?.5+p*.45:.6,.58-.14*p,.37+.16*p,i===4?.2+.31*p:.48,.62-.21*p,
-    i===3?p:(.46+.09*cos(b*PI/2)),[.13,.61,0,.77,.8,.65][i]!];
-  const active=[2,1,3,8,6,0][i]!;
+    i===3?p:(.46+.09*cos(b*PI/2)),[.13,.61,0,.77,.8,.65,.44,.55][i]!];
+  const active=[2,1,3,8,6,0,4,5][i]!;
   let knob=0;
-  const names=['色温度','色かぶり補正','露光量','コントラスト','ハイライト','シャドウ','白レベル','黒レベル','明瞭度','彩度'];
+  const names=['Temp','Tint','Exposure','Contrast','Highlights','Shadows','Whites','Blacks','Clarity','Saturation'];
+  const rows=[355,373,414,432,450,468,486,504,545,563];
+  text(c,'Tone',1303,394,11.5,white);text(c,'Auto',1570,394,11,white,'right');
+  text(c,'Presence',1303,526,11.5,white);
   names.forEach((title,k)=>{
-    const y=366+24*k,v=values[k]!;
-    label(c,title,1398,y,13,k===active?white:light,490,'right');
-    if(k<2)c.fillStyle=fade(c.createLinearGradient(1408,0,1523,0),k?'#60d581':'#308fff',k?'#ef67c1':'#ffd52b');
-    else c.fillStyle='#17171a';
-    c.fillRect(1408,y-2,115,4);
-    box(c,1465,y-5,1,10,'#999');
-    const x=1408+v*115;
-    dot(c,x,y,6,black);dot(c,x,y,4.6,k===active?'#97c9ff':white);
+    const y=rows[k]!,v=values[k]!;
+    text(c,title,1371,y,11.5,k===active?white:light,'right');
+    c.fillStyle=fade(c.createLinearGradient(1380,0,1532,0),k===0?'#308fff':k===1?'#60d581':'#121213',
+      k===0?'#ffd52b':k===1?'#ef67c1':'#afafb1');
+    c.fillRect(1380,y-1.5,152,3);
+    box(c,1456,y-4,1,8,'#777');
+    const x=1380+v*152;
+    dot(c,x,y,4.4,black);dot(c,x,y,3.5,k===active?white:'#c4c4c6');
     if(k===active)knob=x;
     const val=k===0?String(round(2700+5400*v)):k===2?((v-.5)*1.74).toFixed(2):String(round(v*200-100));
-    label(c,val,1579,y,13,white,500,'right');
+    text(c,val,1579,y,11,white,'right');
   });
-  header(c,1286,314,602,'トーンカーブ');
-  box(c,1304,641,269,74,'#161619');
+  header(c,1286,314,580,'Tone Curve');
+  box(c,1304,616,269,63,'#161619');
+  c.save();c.translate(0,70);c.scale(1,.855);
   for(let j=1;j<4;j++){box(c,1304+j*67,641,1,74,'#464648');box(c,1304,641+j*18,269,1,'#464648')}
   for(let k=0;k<3;k++){
     c.beginPath();
     for(let x=0;x<256;x+=2)c.lineTo(1304+x*1.05,713-lut[k]![x]!*70/255);
     c.lineWidth=1.8;c.strokeStyle=['#fa696d','#58dc8e','#8dc5ff'][k]!;c.stroke();
   }
-  cursor(c,knob,367+active*24,b%1<.23);
+  c.restore();
+  button(c,1297,688,144,'Previous');button(c,1447,688,139,'Reset');
+  c.save();c.translate(knob,rows[active]!+1);c.scale(.59,.59);cursor(c,0,0,b%1<.23);c.restore();
 }
 function film(c:C,photo:HTMLCanvasElement,developed:HTMLCanvasElement,name:string,i:number,b:number,p:number){
   box(c,0,724,1600,176,black);
-  label(c,'▦     ◫     ◀    ▶        すべての写真      /      1 枚を選択       /       '+name.slice(0,40),19,743,15,white,530);
-  label(c,'フィルター   ｜   ★ ★ ★ ★ ★    ◇     ⌄',1570,743,15,light,400,'right');
+  for(let j=0;j<2;j++){
+    tool(c,'M-10 -7H10V6H-10ZM-4 9H4',25+35*j,742);
+    text(c,String(j+1),25+35*j,742,10,white,'center');
+  }
+  tool(c,'M-7 0H7M0 -7L-7 0L0 7M19 0H33M26 -7L33 0L26 7',101,742);
+  text(c,'All Photographs    /    12 photos    /    1 selected    /    '+name.slice(0,50),156,744,12);
+  text(c,'Filter:      ★   ★   ★   ★   ★',1162,744);
+  ['#d34145','#d5af30','#50a64c','#4369a9','#924291'].forEach((col,j)=>box(c,1333+j*15,738,11,11,col,2));
+  box(c,1427,733,154,21,body,3);text(c,'Filters Off                          ▾',1436,744);
   // Reuse the small navigator proof across all presets. This avoids repeatedly
   // sampling a live video source while a new frame is arriving.
   for(let k=0;k<5;k++){
@@ -217,7 +310,7 @@ function film(c:C,photo:HTMLCanvasElement,developed:HTMLCanvasElement,name:strin
     label(c,j%4?'★★★':'★★★★★',x+10,867,11,on?black:light);
     box(c,x+109,862,9,9,['#ef474a','#5d9eff','#85ca72','#ffc328'][j%4]!);
   }
-  box(c,14,887,1570,5,body,2);box(c,14+160*i,887,682,5,'#8d8d91',2);
+  box(c,14,887,1570,5,body,2);box(c,14+126*i,887,682,5,'#8d8d91',2);
 }
 export function drawLightroomFile(c:C,i:number,b:number,a:RenderInput):void{
   b=(b%16+16)%16;
@@ -230,19 +323,28 @@ export function drawLightroomFile(c:C,i:number,b:number,a:RenderInput):void{
   if(!proof||proof.canvas.width!==pw||proof.canvas.height!==ph)proof=sheet(pw,ph);
   proof.drawImage(source.canvas,0,0,pw,ph);
   curves(i,p,b);develop(source,i,b,p);
+  if(i>=6)expose(source,i===7,b,a,p);
   c.save();
   box(c,0,0,1600,900,black);box(c,223,50,1063,630,'#252527');
   const x=round(754-dw/2),y=round(365-dh/2);
   c.drawImage(source.canvas,x,y);
   applyArtwork(c,x,y,dw,dh);
-  box(c,16,6,37,37,'#001d39',6);label(c,'LrC',34,25,19,'#2eb8ff',700,'center');
-  label(c,'Lightroom Classic',68,25,19,white,560);
-  label(c,'ライブラリ     ｜',861,25,19,light);
-  label(c,'現像',1010,25,20,white,710);
-  label(c,'｜  マップ   ｜  ブック   ｜  スライドショー  ｜  プリント  ｜  Web',1065,25,16,light);
+  mark(c,11,32,25,26);
+  const modules=['Library','Develop','Map','Book','Slideshow','Print','Web'];
+  let pos=1555;
+  for(let j=6;j>=0;j--){
+    const t=modules[j]!;
+    text(c,t,pos,27,16,j===1?white:'#939397','right');
+    pos-=c.measureText(t).width+16;
+    if(j>0)box(c,round(pos),19,1,16,'#444446');
+    pos-=16;
+  }
   box(c,223,680,1063,44,body);
-  label(c,'▣     Y|Y      ▾        □  ソフト校正',245,702,17);
-  label(c,'⌕     フィット    ▾       ━━━●━━━       '+round(p*100)+'%',1261,702,15,white,500,'right');
+  tool(c,'M-10 -7H10V7H-10ZM-7 -4H7V4H-7Z',249,702);
+  tool(c,'M-11 -7H11V7H-11ZM0 -7V7',286,702);
+  box(c,317,696,12,12,black,2);text(c,'Soft Proofing',338,702,12);
+  text(c,'Fit    ▾',1101,702,12);box(c,1152,701,75,2,black);dot(c,1152+75*p,702,4,light);
+  text(c,round(p*100)+'%',1269,702,12,white,'right');
   navigator(c,proof.canvas,name,i,p);controls(c,i,p,b,source.canvas,photo===input);
   film(c,proof.canvas,source.canvas,name,i,b,p);
   c.restore();

@@ -3,6 +3,8 @@ import type { RenderInput } from '../../types';
 import { box, cursor, dot, label } from './desk';
 import { ramp, sculpt } from './blender-objects';
 import { applyArtwork } from './artwork';
+import { festival } from './blender-festival';
+import { doll } from './portrait';
 
 type C=CanvasRenderingContext2D;
 export const blenderCues = [
@@ -15,21 +17,26 @@ export const blenderCues = [
 
 const width=1280,height=686,blue='#4579bd',line='#161719',bar='#303135',fg='#dddfe2', orange='#ffa63a';
 const settings=[
-  ['組紐','カーブ','ベベル深度','撚り','分割数','曲線に沿って','フィルキャップ'],
-  ['青磁','スクリュー','角度','溝の深さ','ステップ数','法線を計算','端点をマージ'],
-  ['吹き抜け','配列','数','相対オフセット','回転角度','オブジェクト','マージ'],
-  ['染め布','クロス','風の強さ','空気抵抗','品質','固定グループ','自己衝突'],
-  ['花弁','シンプル変形','曲げ角度','開始位置','軸オフセット','原点を使用','制限'],
-  ['餅ピザ','押し出し','持ち上げ','粘り','餅の層数','チーズを伸ばす','切り口を分離'],
+  ['組紐','Curve','Bevel Depth','Twist','Resolution','Stretch','Fill Caps'],
+  ['青磁','Screw','Angle','Screw','Steps','Calculate Order','Merge'],
+  ['吹き抜け','Array','Count','Relative Offset','Rotation','Object Offset','Merge'],
+  ['染め布','Cloth','Field Weight','Air Viscosity','Quality Steps','Pin Group','Self Collisions'],
+  ['花弁','Simple Deform','Angle','Origin','Offset','Relative','Limit'],
+  ['餅ピザ','Extrude','Offset','Elasticity','Layers','Stretch','Individual Faces'],
+  ['ひな壇','Armature','Influence','Rotation','Levels','Preserve Volume','Vertex Groups'],
+  ['ぼんぼり','Emission','Strength','Radius','Samples','Cast Shadow','Contact Shadows'],
 ];
-const surfaceNames=['金糸','青磁釉','白い石','紗','玉虫色','桜餅・菱餅'];
-const backgrounds=['#433341','#193553','#433029','#303a4f','#231649','#572438'];
+const surfaceNames=['Gold Thread','Celadon','Limestone','Silk','Anodized','Rice Cake','Gold Leaf','Washi'];
+const backgrounds=['#433341','#193553','#433029','#303a4f','#231649','#572438','#321324','#200d28'];
 function progress(i:number,b:number) {
+  if(i===6)return ramp(b,5,8)-ramp(b,9,12);
+  if(i===7)return .2+.7*(ramp(b,0,4)-ramp(b,12,16))+.08*Math.cos(b*Math.PI*2);
   if(i===5)return ramp(b,4,9)-ramp(b,12,15.6);
   const from=[0,0,0,4,1][i]!,to=[5,4,5,9,8][i]!;
   return ramp(b,from,to)-ramp(b,[14,13,14,11,11][i]!,[16,16,16,15,16][i]!);
 }
 function amount(i:number,t:number){
+  if(i>=6)return (t*(i===7?6:1)).toFixed(3);
   if(i===5)return (t*2.3).toFixed(2)+' m';
   return [(t*.32).toFixed(3)+' m',Math.round((.28+.72*t)*360)+'°',String(Math.floor(161+t*91)),
     (t*9.5).toFixed(2)+' m/s',Math.round(-61+t*71)+'°'][i]!;
@@ -55,6 +62,39 @@ function diagram(c:C,i:number,b:number,a:RenderInput) {
   const {cos,sin,PI}=Math;
   const p=progress(i,b),t=PI*b/8;
   c.save();c.translate(width/2,height/2);
+  if(i===6){
+    for(let j=0;j<8;j++){
+      box(c,-445+j*111,-304,109,354,j%2?'#c98627':'#efbc5f');
+    }
+    for(let j=0;j<3;j++){
+      const n=[2,3,5][j]!,s=[.49,.32,.24][j]!,base=[-8,151,283][j]!;
+      box(c,-464,base-22,928,69,'#bc1227');box(c,-464,base+14,928,3,'#ffd078');
+      for(let k=0;k<n;k++){
+        c.save();c.translate((k-(n-1)*.5)*856/n,base);c.scale(1,1-.14*p);
+        doll(c,0,-620*s,s,.72-p*.48);c.restore();
+      }
+    }
+    c.restore();return;
+  }
+  if(i===7){
+    const gl=c.createRadialGradient(0,-87,8,0,-87,337);
+    gl.addColorStop(0,'#ffb451');gl.addColorStop(1,'#ed350000');
+    c.fillStyle=gl;c.fillRect(-400,-400,800,800);
+    box(c,-12,29,24,266,'#191220');box(c,-97,264,194,28,'#2b1821',10);
+    c.beginPath();c.ellipse(0,-81,169,194,0,0,2*PI);c.fillStyle=p>.5?'#fff6bd':'#f19353';c.fill();
+    c.save();c.clip();
+    for(let j=0;j<16;j++){
+      const r=sin(t+j*PI/8);
+      if(cos(t+j*PI/8)<0)continue;
+      c.beginPath();c.moveTo(r*67,-275);c.quadraticCurveTo(r*274,-81,r*67,113);
+      c.lineWidth=5;c.strokeStyle='#22131b';c.stroke();
+    }
+    c.restore();
+    for(const y of [-269,76]){
+      box(c,-109,y,218,30,'#1c1422',10);box(c,-107,y+9,214,4,'#ffc851');
+    }
+    c.restore();return;
+  }
   if(i===5){
     c.scale(1,.69);c.rotate(.6);
     for(let k=7;k>=0;k--){
@@ -129,7 +169,7 @@ function viewport(c:C,i:number,b:number,a:RenderInput) {
         renderer.setClearColor(0,0);
         window.addEventListener('pagehide',disposeBlender);
       }
-      const scene=assets.get(i)??sculpt(i);
+      const scene=assets.get(i)??(i>=6?festival(i===7):sculpt(i));
       assets.set(i,scene);
       if(!renderer.getContext().isContextLost()){
         scene.move(b,a);
@@ -164,106 +204,166 @@ function gizmo(c:C,i:number) {
   c.restore();
 }
 
+const shapes={
+  cube:'M-7 -4L0 -8L7 -4V4L0 8L-7 4ZM-7 -4L0 0L7 -4M0 0V8',
+  folder:'M-8 -5H-2L0 -3H8V6H-8ZM-8 -1H8',
+  lens:'M4 -1A5 5 0 1 0-6 -1A5 5 0 1 0 4 -1M3 3L8 8',
+  eye:'M-8 0Q0 -10 8 0Q0 10 -8 0ZM2 0A2 2 0 1 1-2 0A2 2 0 1 1 2 0',
+  render:'M-7 -4H-3L-2 -6H2L3 -4H7V5H-7ZM3 0A3 3 0 1 1-3 0A3 3 0 1 1 3 0',
+  camera:'M-6 -4L0 -2V3L-6 6ZM0 -2L7 -6V6L0 3',
+  sun:'M4 0A4 4 0 1 0-4 0A4 4 0 1 0 4 0M-8 0H-6M6 0H8M0 -8V-6M0 6V8M-6 -6L-4 -4M4 4L6 6M6 -6L4 -4M-4 4L-6 6',
+  mod:'M-6 8L1 1Q-2 -6 5 -7L3 -3L6 -1L8 -5Q10 2 3 3L-4 10Z',
+  screen:'M-7 -5H7V4H-7ZM0 4V7M-4 7H4',
+  mesh:'M-7 -5H7L0 7ZM-8 -6H-6V-4H-8ZM6 -6H8V-4H6ZM-1 6H1V8H-1Z',
+  scene:'M-7 6H0V-1H-7ZM7 5A3 3 0 1 0 1 5A3 3 0 1 0 7 5M-3 -4L0 -8L4 -4Z',
+  ball:'M7 0A7 7 0 1 0-7 0A7 7 0 1 0 7 0M-5 5L5 -5',
+  select:'M-8 -1V-8H-1M2 -8H8V-2M-8 2V8H-2M0 0V9L3 6L7 10L9 8L5 4L9 2Z',
+  move:'M-10 0H10M0 -10V10M-7 -3L-10 0L-7 3M7 -3L10 0L7 3M-3 -7L0 -10L3 -7M-3 7L0 10L3 7',
+  rotate:'M-7 6A9 9 0 1 1 8 4M-7 0V6H-1M3 -3L9 3',
+  scale:'M-9 2V9H-2ZM-4 3L8 -9H-8M8 -9V7',
+  target:'M7 0A7 7 0 1 1-7 0A7 7 0 1 1 7 0M-11 0H11M0 -11V11',
+  draw:'M-8 8L-7 3L5 -9L9 -5L-3 7ZM1 -5L5 -1M-2 10H10',
+  ruler:'M-7 10L-10 7L7 -10L10 -7ZM-4 1L-1 4M2 -5L5 -2',
+  add:'M-7 -4L0 -8L7 -4V2M-7 -4V4L-1 7M-7 -4L0 0L7 -4M0 0V4M5 1V9M1 5H9',
+  timeline:'M7 0A7 7 0 1 1-7 0A7 7 0 1 1 7 0M0 -5V0L4 3',
+  search:'M4 -1A5 5 0 1 0-6 -1A5 5 0 1 0 4 -1M3 3L8 8M-3 -1H1M-1 -3V1',
+};
+function glyph(c:C,key:keyof typeof shapes,x:number,y:number,col=fg,size=1){
+  c.save();c.translate(x,y);c.scale(size,size);c.lineCap='round';c.lineJoin='round';
+  c.lineWidth=1.35;c.strokeStyle=col;c.stroke(new Path2D(shapes[key]));c.restore();
+}
+function ui(c:C,t:string,x:number,y:number,align:CanvasTextAlign='left',col=fg,size=12){
+  label(c,t,x,y,size,col,400,align);
+}
 function panels(c:C,i:number,b:number,p:number){
   const [title,mod,value,other,detail,first,second]=settings[i]!;
   box(c,1280,30,320,843,line);
-  box(c,1283,31,317,244,'#26272a');
-  box(c,1285,34,315,28,bar);
-  label(c,'◫   シーンコレクション',1297,47,14);
-  box(c,1486,37,103,21,'#1b1c1f',4);
-  label(c,'⌕  検索',1493,47,12,'#a2a3a7');
+  box(c,1283,31,317,244,'#28282b');box(c,1283,31,317,30,bar);
+  glyph(c,'scene',1302,46);ui(c,'▾',1315,46);
+  glyph(c,'folder',1342,46);ui(c,'▾',1356,46);
+  box(c,1381,36,129,20,'#1b1c1f',4);glyph(c,'lens',1393,46,fg,.78);
+  ui(c,'Search',1408,46,'left','#9d9da1');glyph(c,'add',1578,46);
+  ui(c,'Scene Collection',1315,74);glyph(c,'scene',1299,74);
   const parts=[i===5?'OKACHI DOMINO CLUB':'Collection','Camera',title!,surfaceNames[i]!,mod!,'Light','Point.001','World'];
+  const shape=['folder','camera','cube','ball','mod','sun','sun','scene'] as const;
   for(let j=0;j<parts.length;j++){
-    const y=78+j*25;
-    if(j===2)box(c,1284,y-12,316,24,'#375782');
-    const x=j===0?1296:j===3||j===4?1350:1324;
-    box(c,x-9,65,1,y-66,'#ffffff2a');
-    label(c,j===0||j===2?'⌄':'›',x,y);
-    label(c,['▰','▹','▽','◐','◆','✳','✳','◎'][j]!,x+17,y,18,j===4?'#6aaff8':orange,600);
-    label(c,parts[j]!,x+46,y,14,j===2?orange:fg);
-    label(c,'◉     ▣',1533,y,14);
+    const y=96+j*22;
+    if(j%2)box(c,1284,y-11,316,22,'#ffffff06');
+    if(j===2)box(c,1284,y-11,316,22,'#345880');
+    const x=j===0?1302:j===3||j===4?1334:1318;
+    box(c,x-6,y-12,1,22,'#ffffff18');
+    ui(c,j===0||j===2?'▾':'▸',x,y);
+    glyph(c,shape[j]!,x+18,y,j===4?'#6aaff8':j===3?'#fd8b94':orange,.85);
+    ui(c,parts[j]!,x+32,y,'left',j===2?'#ffbc6a':fg);
+    glyph(c,'eye',1557,y,'#cdced1',.86);glyph(c,'render',1580,y,'#cdced1',.86);
   }
-  box(c,1284,278,316,595,'#252629');
-  label(c,'⚙    プロパティ',1301,297,14);
-  const icons=['▣','▤','◐','◉','◆','▽','◇','✳','◩','◌','⊕','✥'];
+  box(c,1284,278,316,595,'#252629');box(c,1284,278,316,31,bar);
+  glyph(c,'scene',1301,293);ui(c,'▾',1315,293);
+  box(c,1380,283,130,20,'#1d1d20',4);glyph(c,'lens',1393,293,fg,.78);ui(c,'Search',1407,294,'left','#aaa');
+  const icons=['render','screen','scene','sun','cube','mod','draw','timeline','target','mesh','ball'] as const;
   icons.forEach((icon,k)=>{
-    const y=337+k*32;
-    if(k===4)box(c,1288,y-15,33,31,'#45464b',4);
-    label(c,icon,1304,y,20,k<3?fg:k===4?'#6bacff':k<7?'#ff9d55':'#6ed4b0',650,'center');
+    const y=330+k*29;
+    if(k===5)box(c,1287,y-13,28,26,'#45464b',4);
+    glyph(c,icon,1301,y,k<4?fg:k===4?orange:k<9?'#83bafa':k===9?'#6ed4b0':'#f48286',.99);
   });
-  box(c,1321,316,274,553,'#37383c');
-  label(c,'▽   '+title+'   ›   ◆   '+mod,1334,341,14);
-  box(c,1330,366,256,29,'#55565a',4);
-  label(c,'＋   モディファイアーを追加',1456,381,14,fg,500,'center');
-  box(c,1330,405,256,308,'#47474b',5);
-  box(c,1330,405,256,36,'#303135',4);
-  label(c,'⌄    '+mod,1340,423,14);
-  label(c,'◉    ▣    ×',1515,423,15,'#7eb8ff');
-  const nums=[amount(i,p),(aRound(.18+.28*Math.sin(b*.42))),'3',i===0?'Z':'Y'];
-  [value!,other!,detail!,'軸'].forEach((s,k)=>{
-    const y=464+39*k;
-    label(c,s,1442,y,13,fg,450,'right');
-    box(c,1450,y-14,124,28,'#26272b',4);
-    if(!k)box(c,1450,y-14,122*p,28,blue,3);
-    label(c,nums[k]!,1512,y,14,fg,540,'center');
+  box(c,1317,310,283,559,'#39393d');
+  glyph(c,'cube',1336,329,orange);ui(c,title!,1351,329);
+  glyph(c,'mod',1443,329,'#8dcaff',.85);ui(c,mod!,1458,329);
+  box(c,1327,351,264,23,'#57575c',4);
+  ui(c,'+   Add Modifier',1458,363,'center');
+  box(c,1327,384,264,233,'#444448',5);box(c,1327,384,264,27,'#2c2c30',4);
+  ui(c,'▾',1334,397);glyph(c,'mod',1352,397,'#83bcff',.8);ui(c,mod!,1367,397);
+  box(c,1500,387,46,21,'#42648c',4);glyph(c,'screen',1511,397,fg,.82);glyph(c,'render',1535,397,fg,.82);
+  ui(c,'▾    ×',1553,397);
+  const nums=[amount(i,p),(.18+.28*Math.sin(b*.42)).toFixed(3),'3',i===0?'Z':'Y'];
+  [value!,other!,detail!,'Axis'].forEach((s,k)=>{
+    const y=433+26*k;
+    ui(c,s,1435,y,'right');box(c,1444,y-11,136,22,'#292a2e',4);
+    if(!k)box(c,1444,y-11,136*p,22,blue,3);
+    ui(c,nums[k]!,1512,y,'center');
   });
-  [first!,second!].forEach((text,k)=>{
-    const y=627+k*35;
-    box(c,1372,y-8,17,17,blue,2);
-    label(c,'✓',1374,y,15);label(c,text,1400,y,14);
+  [first!,second!].forEach((t,k)=>{
+    const y=546+k*24;
+    box(c,1444,y-7,14,14,blue,3);
+    ui(c,'✓',1451,y,'center');ui(c,t,1466,y);
   });
-  for(const [k,text] of ['頂点グループ','スムーズシェード','レンダー'].entries()){
-    box(c,1330,728+k*40,256,35,'#303135',5);label(c,'›     '+text,1341,746+k*40,14);
+  ui(c,'▸     Influence',1338,601);
+  for(const [k,t] of ['Vertex Groups','Normals','Geometry','Texture Space','Custom Properties'].entries()){
+    box(c,1327,626+k*30,264,27,'#303135',4);ui(c,'▸     '+t,1338,640+k*30);
   }
-  if(b<6||b>13) cursor(c,1454+116*p,465+4*Math.sin(b*3),b<5||b>14);
+  if(b<6||b>13){
+    c.save();c.translate(1448+124*p,433+3*Math.sin(b*3));c.scale(.58,.58);cursor(c,0,0,b<5||b>14);c.restore();
+  }
 }
-function aRound(x:number){ return x.toFixed(3) }
 function timeline(c:C,b:number){
   const x=57+1188*b/16;
-  box(c,0,750,1280,122,'#25262a');
-  box(c,0,750,1280,31,bar);
-  label(c,'◷     再生     キーイング     ビュー     マーカー',14,766);
-  label(c,'|◀       ◀       II       ▶       ▶|',563,766);
-  label(c,'開始    1        終了    360',1081,766);
-  for(let k=0;k<32;k++){
-    const l=57+1188*k/32;
-    if(k%2===0){
-      if(k%8<4)box(c,l,810,74,61,'#ffffff07');
-      label(c,String(Math.round(k*11.25)),l,795,12,'#acadb0',400,'center');
+  box(c,0,750,1280,122,'#25262a');box(c,0,750,1280,30,bar);
+  glyph(c,'timeline',17,765);
+  ui(c,'▾      Playback    Keying    View    Marker',32,765);
+  ui(c,'|◀     ◀       II       ▶     ▶|',566,765);
+  for(const [j,t] of [String(1+Math.floor(b*22.5)),'Start     1','End    360'].entries()){
+    box(c,999+j*92,755,89,20,'#48484d',4);ui(c,t,1044+j*92,765,'center');
+  }
+  for(let k=0;k<64;k++){
+    const l=57+1188*k/64;
+    if(k%4===0){
+      if(k%16<8)box(c,l,805,74,66,'#ffffff07');
+      ui(c,String(Math.round(k*5.625)),l,793,'center','#acadb0',11);
     }
-    box(c,l,808,1,62,'#111');
-    if(k%2===0) {
-      c.save();c.translate(l,834+(k%4)*7);c.rotate(Math.PI/4);box(c,-5,-5,10,10,k%8?fg:orange);c.restore();
+    box(c,l,805,1,64,k%4?'#18181b':'#101011');
+    if(k%4===0){
+      c.save();c.translate(l,824+k%8*5);c.rotate(Math.PI/4);box(c,-4,-4,8,8,k%16?fg:orange);c.restore();
     }
   }
-  box(c,x,796,2,75,'#59a0fa');
-  box(c,x-20,783,42,24,blue,4);label(c,String(1+Math.floor(b*22.5)),x,795,14,fg,600,'center');
+  box(c,x,795,1.6,77,'#59a0fa');box(c,x-17,783,35,21,blue,4);
+  ui(c,String(1+Math.floor(b*22.5)),x,794,'center');
 }
 function chrome(c:C,i:number,b:number,p:number){
   box(c,0,0,1600,31,'#18191b');
-  label(c,'◉',14,15,22,orange,720);
-  label(c,'ファイル    編集    レンダー    ウィンドウ    ヘルプ',48,15);
-  box(c,422,4,95,26,bar,4);
-  label(c,'Layout      Modeling      Sculpting      UV Editing      Shading      Animation      Rendering',448,17,14);
-  label(c,'Scene       |       ViewLayer',1397,16);
-  box(c,0,31,width,32,bar);
-  label(c,'◈    オブジェクトモード    ⌄      ビュー     選択     追加     オブジェクト',14,47);
-  label(c,'◉     グローバル   ⌄      ⊙     ◇     ▽',588,47);
-  label(c,'⌖      ◌      ◉      ◍      ◐',1118,47,16);
-  label(c,'ユーザー透視投影',74,91,15);
-  label(c,'('+Math.floor(b*22.5+1)+')  Collection | '+settings[i]![0],74,115,14,fg);
-  ['⬚','⊕','✥','⟳','⤢','◈','✎','⌗','＋'].forEach((s,k)=>{
-    const y=83+k*45;
-    box(c,9,y,44,44,k===2?blue:'#212226d9',5);
-    label(c,s,31,y+21,26,fg,500,'center');
+  glyph(c,'cube',17,15,orange);
+  ui(c,'File    Edit    Render    Window    Help',38,16);
+  box(c,275,4,67,27,bar,4);
+  ui(c,'Layout',309,18,'center');
+  ui(c,'Modeling      Sculpting      UV Editing      Texture Paint      Shading      Animation      Rendering      Compositing      Geometry Nodes      Scripting     +',353,18);
+  for(const [k,name] of ['Scene','ViewLayer'].entries()){
+    const x=1266+k*162;
+    box(c,x,5,155,21,bar,4);glyph(c,k?'screen':'scene',x+14,16,fg,.84);ui(c,name,x+30,16);ui(c,'▾    ×',x+116,16);
+  }
+  box(c,0,31,width,32,bar);glyph(c,'cube',18,47);
+  box(c,41,36,119,22,'#242529',4);ui(c,'Object Mode         ▾',52,47);
+  ui(c,'View     Select     Add     Object',176,47);
+  glyph(c,'move',568,47,fg,.76);ui(c,'Global   ▾',584,47);
+  glyph(c,'target',661,47,fg,.68);ui(c,'▾',675,47);glyph(c,'rotate',702,47,fg,.77);
+  box(c,1125,36,24,22,blue,4);glyph(c,'eye',1137,47);ui(c,'▾',1156,47);
+  for(let k=0;k<4;k++){
+    const x=1190+k*22;
+    if(k===3)box(c,x-11,36,22,22,blue,4);
+    if(k===1)dot(c,x,47,7,fg);else glyph(c,k===0?'mesh':k===2?'ball':'sun',x,47,fg,.87);
+  }
+  ui(c,'User Perspective',62,83);
+  ui(c,'('+Math.floor(b*22.5+1)+') Collection | '+settings[i]![0],62,101);
+  const tools=['select','target','move','rotate','scale','draw','ruler','add'] as const;
+  tools.forEach((key,k)=>{
+    const y=76+k*37+(k>1?8:0)+(k>4?8:0);
+    box(c,9,y,36,35,k===2?blue:'#222328e3',4);
+    glyph(c,key,27,y+17,k===5?'#8ecbff':fg,1.05);
   });
   gizmo(c,i);
+  for(const [k,key] of (['search','move','camera','screen'] as const).entries()){
+    dot(c,1257,206+k*32,14,'#10101596');glyph(c,key,1257,206+k*32,fg,.91);
+  }
   timeline(c,b);panels(c,i,b,p);
   box(c,0,873,1600,27,'#1d1e20');
-  label(c,'◉   選択         ◇   視点を回転         ◍   コンテクストメニュー         ｜     Shift      複数選択',13,887,13,'#c3c4c8');
-  label(c,'Scene Collection   |   '+settings[i]![0]+'      ◇      '+settings[i]![1],1576,887,13,fg,500,'right');
+  ui(c,'Select       •       Rotate View       •       Object Context Menu       |       Shift     Extend Selection',14,887,'left','#c3c4c8',11);
+  ui(c,'Scene Collection   |   '+settings[i]![0]+'      |      '+settings[i]![1],1576,887,'right',fg,11);
 }
 
+export function drawSculpture(c:C,lamp:boolean,b:number,a:RenderInput):void {
+  c.save();
+  c.beginPath();c.rect(0,0,width,height);c.clip();
+  viewport(c,lamp?7:6,(b%16+16)%16,a);
+  c.restore();
+}
 export function blender(c:C,i:number,b:number,a:RenderInput):void {
   c.save();
   try {

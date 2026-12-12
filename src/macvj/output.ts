@@ -6,12 +6,12 @@ export function output(canvas:HTMLCanvasElement) {
   const btn=get('out'), bridge=native?.syphon;
   let state:Sink='off', next=0;
   let external:Window|null=null, view:CanvasRenderingContext2D|null=null;
-  const titles={off:'VDMX  /  Syphon',waiting:'Syphon  •  受信待ち',ready:'Syphon  •  送出中',error:'Syphon  /  再試行'};
+  const titles={off:'VDMX  /  Syphon',waiting:'Syphon  •  Waiting',ready:'Syphon  •  Live',error:'Syphon  /  Retry'};
   window.macvjSink=s=>{
     state=s;
     btn.classList.toggle('on',s==='ready'||s==='waiting');
-    get('outputName').textContent=bridge?titles[s]:external?'出力を閉じる':'映像を別窓に出力';
-    if(s==='error')notice('Syphonに接続できません。VDMX6.app のインストール先を確認してください。');
+    get('outputName').textContent=bridge?titles[s]:external?'Close Output':'Program Window';
+    if(s==='error')notice('Syphon unavailable. Check the VDMX6.app installation.');
   };
   window.macvjSink('off');
   const close=()=>{
@@ -23,7 +23,7 @@ export function output(canvas:HTMLCanvasElement) {
     if(state==='ready'||state==='waiting') return close();
     if(bridge) { bridge.postMessage('start'); return; }
     external=window.open('','MacVJ-Program','popup,width=1280,height=720');
-    if(!external) return notice('映像出力を開くにはポップアップを許可してください。');
+    if(!external) return notice('Allow pop-ups to open the program window.');
     external.document.title='MacVJ Program';
     external.document.body.style.cssText='background:black;margin:0;overflow:hidden;cursor:none';
     const mirror=external.document.createElement('canvas');

@@ -1,4 +1,4 @@
-/** Run with Vite: node video/reel.mjs [http://127.0.0.1:5183] [--clips] [--studies | --encore | --nyuko | --macvj | --files | --club] */
+/** Run with Vite: node video/reel.mjs [http://127.0.0.1:5183] [--clips] [--studies | --encore | --nyuko | --macvj | --files | --club | --festival] */
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -14,6 +14,7 @@ const studies = process.argv.includes('--studies')
 const encore = process.argv.includes('--encore')
 // These sets lead with a 32-bar film, followed by individually playable clips.
 const films = {
+  festival: { count:24, startBar:8, foley:macFoley },
   club: { count:32, startBar:8, foley:macFoley },
   files: { count:40, startBar:8, foley:macFoley },
   nyuko: { count:15, startBar:16, foley:nyukoFoley },

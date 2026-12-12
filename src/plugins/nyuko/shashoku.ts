@@ -36,7 +36,7 @@ function plate(c:C,x:number,y:number,w:number,h:number,col=enamel) {
 function marks(c:C,x:number,y:number,n:number,pitch:number,col:string) {
   for(let j=0;j<n;j++){
     box(c,x+j*pitch,y,1.3,j%10===0?22:j%5===0?16:9,col);
-    if(j%10===0)label(c,String(j/10),x+j*pitch,y+32,13,col,600,'center');
+    if(j%10===0)label(c,String(j/10),x+j*pitch,y+32,11,col,450,'center');
   }
 }
 function base(c:C,col=dark) {
@@ -52,14 +52,14 @@ function dial(c:C,x:number,y:number,r:number,t:number,text:string) {
   c.save();c.rotate(t);
   for(let j=0;j<72;j++){
     c.rotate(TAU/72); box(c,-.8,-95,1.6,j%6===0?16:7,paper);
-    if(j%6===0)label(c,String(j/6),0,-69,14,brass,700,'center');
+    if(j%6===0)label(c,String(j/6),0,-69,12,brass,470,'center');
   }
   disc(c,0,0,57);dot(c,0,0,51,'#202523');
   for(let j=0;j<56;j++){
     c.rotate(TAU/56);box(c,-1,-54,2,8,'#101413');
   }
   box(c,-2,-45,4,18,orange); c.restore();
-  label(c,text,0,3,17,paper,650,'center');
+  label(c,text,0,3,text.length>8?11:13,paper,460,'center');
   fill(c,'M-8 -110L8 -110L0 -97Z',orange);
   c.restore();
 }
@@ -68,11 +68,11 @@ function key(c:C,x:number,y:number,b:number) {
   const d=y-7+9*pulse(b);
   dot(c,x,d+6,49,'#641808');
   ellipse(c,x,d,49,49,fade(c.createRadialGradient(x-15,d-21,4,x,d,50),'#ff8655','#d13212','#91180b'));
-  label(c,'露 光',x,d,21,paper,800,'center');
+  label(c,'EXPOSE',x,d,15,paper,520,'center');
 }
 function tag(c:C,x:number,y:number,w:number,name:string) {
   box(c,x,y,w,48,'#0b110f',3);
-  label(c,name,x+w/2,y+24,17,brass,600,'center');
+  label(c,name,x+w/2,y+24,13,brass,470,'center');
   bolt(c,x+12,y+24,4); bolt(c,x+w-12,y+24,4);
 }
 
@@ -149,9 +149,9 @@ function pick(c:C,b:number,a:RenderInput) {
   box(c,600,348,198,196,'rgba(255,224,168,'+(.38*pulse(b))+')'); c.restore();
   plate(c,1371,80,184,719,'#24302f');
   tag(c,1383,119,160,'M – 33');
-  dial(c,1463,279,76,b*.44,'級 数');dial(c,1463,498,76,-b*.68,'歯 送');
+  dial(c,1463,279,76,b*.44,'SIZE');dial(c,1463,498,76,-b*.68,'ADVANCE');
   key(c,1463,679,b);
-  tag(c,90,829,306,'南 門 光 学　　手 動 写 植 機');
+  tag(c,90,829,306,'南門光学    /    PHOTOTYPESETTER');
   metal(c,488,840,808,29);
 }
 
@@ -168,7 +168,7 @@ function turret(c:C,x:number,y:number,r:number,angle:number) {
     ellipse(c,0,-244,78,78,glass);
     ellipse(c,-26,-288,32,11,'#eefbff83',-.56);
     dot(c,38,-212,7,'#ffc277a0');
-    label(c,['長体１','長体２','平体１','平体２','正体','斜体'][j]!,0,-344,13,brass,650,'center');
+    label(c,['COND. 1','COND. 2','FLAT 1','FLAT 2','NORMAL','OBLIQUE'][j]!,0,-344,11,brass,480,'center');
     for(let k=-8;k<=8;k++) {
       c.save();c.translate(0,-244);c.rotate(k*.095);box(c,-1,93,2,k%4?6:13,paper);c.restore();
     }
@@ -197,7 +197,7 @@ function lens(c:C,b:number,a:RenderInput) {
   }
   box(c,812,57,719,779,'rgba(187,255,220,'+(.23*a.beatPulse)+')');
   applyArtwork(c,812,57,719,779);
-  tag(c,955,829,424,['長体 １','長体 ２','平体 １','平体 ２','正 体','斜 体'][Math.round(t)%6]!+'　　　'+Math.round(w/5.71)+' × '+Math.round(h/5.73)+' %');
+  tag(c,955,829,424,['CONDENSED 1','CONDENSED 2','FLAT 1','FLAT 2','NORMAL','OBLIQUE'][Math.round(t)%6]!+'      /      '+Math.round(w/5.71)+' × '+Math.round(h/5.73)+' %');
   metal(c,746,74,40,740,true);
   metal(c,25,796,703,33);
   fill(c,'M755 431L717 445L755 459Z',orange);
@@ -270,10 +270,10 @@ function teeth(c:C,b:number,a:RenderInput) {
   metal(c,0,58,1600,52); marks(c,20,66,196,8,dark);
   metal(c,0,777,1600,89);
   plate(c,at-99,698,198,177,'#333a36');
-  dial(c,at,783,72,-b*1.7,'歯 送');
+  dial(c,at,783,72,-b*1.7,'ADVANCE');
   fill(c,'M'+(at-18)+' 698l18 -44l18 44Z',orange);
   box(c,at-1,110,2,544,'#e5503b9a');
-  tag(c,42,799,316,'字送り　　'+(24-8*squeeze).toFixed(1)+' H');
+  tag(c,42,799,316,'CHARACTER PITCH     /     '+(24-8*squeeze).toFixed(1)+' H');
   key(c,1488,798,b);dot(c,1366,814,9+5*a.beatPulse,orange);
 }
 
@@ -368,7 +368,7 @@ function pie(c:C,b:number,a:RenderInput) {
   dot(c,cx-7,775,9+7*a.beatPulse,paper);
   plate(c,61,67,183,760,'#27362f');
   tag(c,68,113,170,'ODC　/　03');
-  dial(c,150,287,75,b,'級 数');dial(c,150,511,75,-b,'露 光');
+  dial(c,150,287,75,b,'SIZE');dial(c,150,511,75,-b,'EXPOSURE');
   key(c,151,707,b);
 }
 
@@ -378,3 +378,5 @@ export function drawShashokuFile(c:C,i:number,b:number,a:RenderInput):void {
   scenes[i]!(c,b%16,a);
   c.restore();
 }
+
+export const phototypeParts = { base, plate, metal, marks, dial, key, tag, bolt, disc, zoom, turret };
