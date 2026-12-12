@@ -3,6 +3,7 @@ import type { JevResult } from './jev';
 import type { BeatInfo, Effect, FrameFeatures, Scene, SceneId } from './types';
 import { EN_PRESETS, JP_PRESETS, MONO_PRESETS } from './fonts';
 import { saveSettings, settings } from './settings';
+import { PACKS } from './scenes/packs';
 
 export interface TrackInfo {
   file: string;
@@ -22,6 +23,12 @@ const SYNTH_NOTE = 'その場で合成するテクノ。intro → build → drop
 export type EffectMode = 'off' | 'on' | 'auto' | 'beat' | 'jev';
 
 export const GROUP_LABELS: Record<string, string> = {
+  encore: '春の三景',
+  spring: '春の20作',
+  meme: 'MeMe 2024',
+  depth: '3D Mix',
+  tunnels: 'トンネル',
+  press: '組版',
   hina: 'ひな祭り',
   '2d': '2D',
   gl: 'GLSL / 3D',
@@ -137,7 +144,9 @@ export class Ui {
   private seeking = false;
   private tracks: TrackInfo[] = [];
 
-  constructor(private readonly cb: UiCallbacks) {
+  readonly defaultFxMode: EffectMode;
+  constructor(private readonly cb: UiCallbacks, preview = false) {
+    this.defaultFxMode = preview ? 'off' : 'auto';
     this.panel = document.getElementById('panel')!;
 
     const title = el('h1', '', 'JEV VJ');
@@ -563,7 +572,7 @@ export class Ui {
     };
     panelBtn.onclick = togglePanel;
     // phones open on the stage; the panel is one tap away
-    if (window.matchMedia('(max-width: 700px)').matches) this.panel.classList.add('hidden');
+    if (preview || window.matchMedia('(max-width: 700px)').matches) this.panel.classList.add('hidden');
     syncPanelBtn();
     const toggleFullscreen = (): void => {
       if (document.fullscreenElement) void document.exitFullscreen();
@@ -595,13 +604,14 @@ export class Ui {
     const groups = [...new Set(scenes.map((sc) => sc.group))];
     // 年中行事 is a cross-group preset: every scene tagged with a month (ひな壇 3D included)
     if (scenes.some((sc) => sc.month) && !groups.includes('nenju')) groups.push('nenju');
-    for (const kind of ['all', ...groups]) {
+    for (const kind of new Set(['all', ...PACKS.keys(), ...groups])) {
       const b = el('button', '', kind === 'all' ? 'すべて' : (GROUP_LABELS[kind] ?? kind));
       b.onclick = () => this.cb.setScenePreset(kind);
       this.presetRow.append(b);
     }
     this.sceneGrid.replaceChildren();
     this.sceneButtons.clear();
+    this.activeScene = null;
     scenes.forEach((sc, i) => {
       const item = el('div', `scene-item g-${sc.group}${sc.error ? ' broken' : ''}`);
       item.dataset.id = sc.id;
@@ -692,7 +702,7 @@ export class Ui {
       name.title = fx.error ? `エラー: ${fx.error}` : fx.description;
       const sel = el('select');
       for (const m of ['off', 'jev', 'auto', 'beat', 'on'] as const) sel.append(new Option(m === 'jev' ? 'jev (AI)' : m, m));
-      sel.value = modes.get(fx.id) ?? 'auto';
+      sel.value = modes.get(fx.id) ?? this.defaultFxMode;
       sel.onchange = () => this.cb.setEffectMode(fx.id, sel.value as EffectMode);
       row.append(name, sel);
       if (fx.id.startsWith('user_')) {

@@ -78,6 +78,36 @@ npm run dev                    # http://localhost:5183
 - `?audio=<url>` で URL 再生ボタンを追加（Vite の `/@fs/` 経由でローカルファイルも可）。
 - `h` でパネル非表示、`f` で全画面。Mute はスピーカーだけ切って解析は続ける。
 
+## 春の三景
+
+[春の三景を開く](http://127.0.0.1:5183/?set=encore)　`1` 瞳の池 · `2` 足元の本番 · `3` 雛のふところ
+
+[10作の試写順、講評、参照作品、再生方法](docs/etudes.md) · [プロジェクト用スキル vj-art-direction](.agents/skills/vj-art-direction/SKILL.md)
+
+## 桃の節句の40作
+
+`npm run dev` で起動し、下のリンクを開くと、各セットの先頭から順に `1234567890` と `qwertyuiop` に割り当てられる。リンクを開くだけなら保存済みの並び順と候補は変わらない。パネルは `h`、全画面は `f`、ログは `m` で切り替える。
+
+| セット | 作品数 | 内容 |
+| --- | ---: | --- |
+| [春の20作](http://localhost:5183/?set=spring) | 20 | 桃の枝、貝合わせ、流し雛などの立体8作と、縦横の組版や活字を使う12作 |
+| [MeMe 2024](http://localhost:5183/?set=meme) | 10 | [講座別の作例と出典](docs/meme-2024.md)。画面下に参照作品と作者を表示 |
+| [3D Mix](http://localhost:5183/?set=depth) | 10 | タービン、水上の鳥居、鯉、天球儀、重力レンズなど |
+| [トンネル](http://localhost:5183/?set=tunnels) | 7 | 春と3D Mixから、ぼんぼりや結晶の中を通り抜ける7作を抜粋 |
+
+通常の画面でも Scenes の各ボタンで Jev の候補を絞れる。「組版」は春の20作のうち12作。すぐ映したいときは作品名をクリックする。
+
+### 試写版と個別素材の書き出し
+
+Vite の起動中に、リポジトリのルートから実行する。Node.js、`video/` の依存関係、Playwright の Chromium、ffmpeg が必要。
+
+```sh
+node video/reel.mjs           # video/out/hinamatsuri-vj.mp4  128 BPM の合成デモ音源入り
+node video/reel.mjs --clips   # video/out/clips/  各4小節・7.5秒の無音MP4
+```
+
+どちらも 1920×1080、24 fps。個別素材は小節の頭で切り替えるカット用。映像の始点と終点は作品によって異なる。
+
 ## ビジュアルのプラグイン
 
 `src/plugins/` にシェーダーや TS ファイルを置くと、起動時に自動でシーン / FX として読み込まれる。実行中のドロップでも追加でき、追加したものはリロード後も残る。
@@ -88,7 +118,11 @@ npm run dev                    # http://localhost:5183
 | ISF（`isf/*.fs`） | 5 | 5 |
 | Shadertoy（`shadertoy/*.glsl`） | 5 | – |
 | Jev GLSL（`glsl/*.frag`） | 4 | – |
-| three.js（`three/*.scene.ts`） | 5 | – |
+| three.js（`three/*.scene.ts`） | 15 | – |
+| 桃の節句の立体（`spring/*.scene.ts`） | 8 | – |
+| 組版（`press/*.scene.ts`） | 12 | – |
+| 春の三景（`etudes/encore.scene.ts`） | 3 | – |
+| MeMe 2024（`after/*.scene.ts`） | 10 | – |
 | Canvas 2D（`canvas/*.scene.ts`） | 5 | 3 |
 
 FX はパネルで off / jev (AI) / auto / beat / on を選ぶ。jev (AI) にした FX からは Jev の合議が 1 つを選ぶ。

@@ -7,9 +7,10 @@ import { DEMO_BPM, demoSectionAt, renderDemoTrack } from './demo-track';
 import { Director } from './director';
 import { BarAggregator } from './features';
 import { Renderer } from './render';
-import { EFFECTS, onRegistryChange, prewarm, registerEffects, registerScenes, resetSceneState, SCENES, setSceneOrder, unregister } from './scenes';
+import { EFFECTS, onRegistryChange, PALETTES, prewarm, registerEffects, registerScenes, resetSceneState, SCENES, setSceneOrder, unregister } from './scenes';
 import { exposeGlobalApi, fromFile, MODULE_EXT, SHADER_EXT, type Loaded } from './plugins/loader';
 import { saveSettings, settings } from './settings';
+import { PACKS, previewPalette } from './scenes/packs';
 import { GROUP_LABELS, SCENE_KEYS, Ui, type EffectMode, type SourceMode, type TrackInfo, type UiCallbacks } from './ui';
 import type { BeatInfo, Effect, RenderInput } from './types';
 
@@ -138,7 +139,7 @@ function effectChain(input: RenderInput): { fx: Effect; amount: number }[] {
   const chosen = director.state.fx;
   const step = input.dt / Math.max(0.5, input.bpm > 0 ? (60 / input.bpm) * 4 : 2);
   for (const fx of EFFECTS) {
-    const mode = fxModes.get(fx.id) ?? 'auto';
+    const mode = fxModes.get(fx.id) ?? ui.defaultFxMode;
     if (mode === 'jev') {
       const target = fx.id === chosen ? 1 : 0;
       const cur = jevFxLevel.get(fx.id) ?? 0;
@@ -360,7 +361,12 @@ const cbs: UiCallbacks = {
   setScenePreset(kind) {
     const set = director.enabledScenes;
     set.clear();
-    if (kind !== 'all') for (const sc of SCENES) if (sc.group === kind || (kind === 'nenju' && sc.month)) set.add(sc.id);
+    const pack = PACKS.get(kind);
+    if (kind !== 'all') {
+      for (const sc of SCENES) {
+        if (pack ? pack.includes(sc.id) : sc.group === kind || (kind === 'nenju' && sc.month)) set.add(sc.id);
+      }
+    }
     ui.setEnabledScenes(set);
     saveEnabledScenes();
     ui.log({ t: performance.now(), kind: 'info', text: `素材セット: ${kind === 'all' ? 'すべて' : (GROUP_LABELS[kind] ?? kind)}（${director.candidates().length} scenes）` });
@@ -453,12 +459,15 @@ const cbs: UiCallbacks = {
     return director.state.paused;
   },
 };
-const ui = new Ui(cbs);
+// A set link previews its own key order without overwriting the VJ's saved layout.
+const preview = PACKS.get(new URLSearchParams(location.search).get('set') ?? '');
+const ui = new Ui(cbs, !!preview);
 // remembered panel settings (the controls already show them)
 director.state.intervalBars = settings.intervalBars;
 director.state.magiMode = settings.magiMode;
 director.eagerness = settings.eagerness;
-terminal.enabled = settings.overlay;
+terminal.enabled = preview ? false : settings.overlay;
+ui.setOverlayChecked(terminal.enabled);
 terminal.maxRows = settings.logRows;
 autoAdvance = settings.autoAdvance;
 userText = settings.context;
@@ -472,7 +481,8 @@ director.onLog = (e) => {
   ui.log(e);
   terminal.push(e);
 };
-if (settings.sceneOrder.length) setSceneOrder(settings.sceneOrder);
+if (preview) setSceneOrder([...new Set([...preview, ...settings.sceneOrder])]);
+else if (settings.sceneOrder.length) setSceneOrder(settings.sceneOrder);
 ui.setScenes(SCENES);
 ui.setEffects(EFFECTS, fxModes);
 onRegistryChange(() => {
@@ -491,9 +501,10 @@ void (async () => {
     userPlugins = [];
   }
   for (const p of userPlugins) await addPluginText(p.name, p.text, false);
-  if (Array.isArray(settings.enabledScenes)) {
-    for (const id of settings.enabledScenes) if (SCENES.some((sc) => sc.id === id)) director.enabledScenes.add(id);
-  } else if (settings.enabledScenes === null) {
+  const enabled = preview ?? settings.enabledScenes;
+  if (Array.isArray(enabled)) {
+    for (const id of enabled) if (SCENES.some((sc) => sc.id === id)) director.enabledScenes.add(id);
+  } else if (enabled === null) {
     // first visit: only the 年中行事 scenes (3D + 和柄) are candidates
     for (const sc of SCENES) if (sc.month) director.enabledScenes.add(sc.id);
   }
@@ -799,12 +810,12 @@ function frame(now: number): void {
       barPhase: lastBeat.barPhase,
       onset: f?.onset ?? false,
       intensity: s.intensity,
-      palette: s.palette,
+      palette: !audio?.playing && preview?.includes(s.scene.id) ? PALETTES[previewPalette(s.scene.id)] : s.palette,
       wave: f?.wave ?? SILENT_WAVE,
       spectrum: f?.spectrum ?? SILENT_SPECTRUM,
       bar: lastBeat.bar,
       beat: lastBeat.bar * 4 + lastBeat.beatInBar,
-      bpm: lastBeat.bpm,
+      bpm: audio?.playing ? lastBeat.bpm : 0,
   };
   renderer.draw(lastInput, s.scene, s.transition, s.flash, effectChain(lastInput));
   renderer.clearOverlay();
