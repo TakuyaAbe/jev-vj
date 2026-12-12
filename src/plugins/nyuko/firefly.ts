@@ -37,7 +37,7 @@ const icons=[
 function icon(c:C,x:number,y:number,n:number,col=white){
   c.save();c.translate(x-12,y-12);c.lineJoin='round';c.lineCap='round';line(c,icons[n]!,col,1.65);c.restore();
 }
-function ui(c:C,i:number){
+function ui(c:C,i:number,style=styles[i]!){
   const txt=(s:string,x:number,y:number,col=white,w=450,size=12.5)=>label(c,s,x,y,size,col,w);
   const arrow=(x:number,y:number)=>points(c,[x,y,x+4,y+4,x+8,y],dim,1.2);
   box(c,0,0,1600,900,'#161618');
@@ -89,21 +89,21 @@ function ui(c:C,i:number){
   txt('Strength',97,699,dim,450,12);box(c,174,697,148,3,'#59595e');box(c,174,697,90,3,'#8ea2ff');dot(c,264,699,5,white);
   txt('Effects',97,741,white,560,13.5);txt('View all',278,741,'#a8b6ff',450,12);
   box(c,97,762,226,31,'#3e4672',16);
-  txt('✦    '+styles[i],111,778);txt('×',297,778,white,450,16);
+  txt('✦    '+style,111,778);txt('×',297,778,white,450,16);
   box(c,97,816,226,1,border);txt('Color and tone',97,839,white,560,13);arrow(308,837);
   box(c,97,861,226,1,border);txt('Lighting',97,883,white,560,13);arrow(308,881);
 }
-function compose(c:C,i:number,b:number){
+function compose(c:C,i:number,b:number,style=styles[i]!,prompt=prompts[i]!){
   const running=b>=3&&b<6.8;
   const v=ramp(b,3,6.8);
   c.fillStyle=gradient(c,398,750,1100,120);
   c.beginPath();c.roundRect(400,743,1148,136,18);c.fill();
   box(c,401.5,744.5,1145,133,'#262629',17);
-  const text=prompts[i]!.slice(0,round(prompts[i]!.length*ramp(b,0,2.6)));
+  const text=prompt.slice(0,round(prompt.length*ramp(b,0,2.6)));
   label(c,text||'Describe the image you want to generate',424,782,17,text?white:dim,440);
   if(b<2.7&&floor(b*5)%2===0)box(c,425+c.measureText(text).width,771,1.5,22,white);
   box(c,422,821,85,33,'#38383d',17);label(c,'+   Add',444,838,13,white,450);
-  box(c,516,821,178,33,'#38383d',17);label(c,'✦   '+styles[i],531,838,12.5,white,450);
+  box(c,516,821,178,33,'#38383d',17);label(c,'✦   '+style,531,838,12.5,white,450);
   label(c,'×',670,838,15,dim);
   label(c,'▭   16:9     ⌄       Image 4    ⌄',1367,838,13,dim,450,'right');
   box(c,1390,817,138,42,running?'#434359':action,23);
@@ -116,6 +116,32 @@ function surface(w:number,h:number){
 }
 const thumbs:C[]=[];
 let chrome:C|undefined, active=-1;
+export function nightGeneration(c:C,i:number,b:number,style:string,prompt:string,paint:(ctx:C)=>void){
+  const changed=active!==i+8;
+  if(changed){
+    active=i+8;
+    chrome??=surface(1600,900);
+    ui(chrome,i,style);
+  }
+  c.save();c.drawImage(chrome!.canvas,0,0);
+  compose(c,i,b*.5,style,prompt);
+  const open=ramp(b,24,29)-ramp(b,47,51);
+  const x=398*(1-open),y=77*(1-open),w=1152+448*open,h=w*9/16;
+  c.save();c.beginPath();c.roundRect(x,y,w,h,11*(1-open));c.clip();
+  c.save();c.translate(x,y);c.scale(w/960,w/960);
+  paint(c);
+  c.restore();
+  // Keep an unprinted reference chip outside the effect boundary.
+  if(changed)chrome!.drawImage(c.canvas,x,y,w,h,111,610,96,54);
+  applyArtwork(c,x,y,w,h);
+  c.restore();
+  if(changed&&open===0)c.drawImage(chrome!.canvas,111,610,96,54,111,610,96,54);
+  if(b<6.5){
+    const approach=ramp(b,0,5.9);
+    cursor(c,443+1004*approach,782+56*approach-42*sin(approach*Math.PI),b>5.79);
+  }
+  c.restore();
+}
 function prepare(i:number,a:RenderInput){
   if(active===i)return;
   active=i;

@@ -1,5 +1,6 @@
 import type { RenderInput } from '../../types';
 import { applyArtwork } from './artwork';
+import {extraDrums,primeSorts} from './after-drums';
 import { box, dot, ellipse, fill, gothic, grotesk, label, line, mincho, points, ramp, TAU, type, type C } from './print-tools';
 
 export const risoFiles = [
@@ -492,7 +493,7 @@ const lightRings:Plate=(c,k,b,a,col)=>{
   c.restore();c.restore();
 };
 
-const designs=[peach,mochi,interference,zine,club,menu,folding,lightRings];
+const designs=[peach,mochi,interference,zine,club,menu,folding,lightRings,...extraDrums];
 let plate:C|undefined;
 let masks:CanvasPattern[]|undefined;
 function marks(c:C,col:string){
@@ -509,7 +510,8 @@ export function drawRisoFile(c:C,i:number,b:number,a:RenderInput,pass=0):void {
   const g=plate??=surface(W,H);
   masks??=[screen(g,0),screen(g,1),screen(c,2)];
   c.save(); box(c,0,0,W,H,'#fff9e9');
-  const feed=ramp(b,0,1.3), drift=ramp(b,11,13)-ramp(b,14,16);
+  if(i===12&&b===0)primeSorts();
+  const f=b%16,feed=ramp(b,0,1.3), drift=ramp(f,11,13)-ramp(f,14,16);
   const slip=pass===4?1:pass===0?.31*drift+.07*pulse(b)+.037*a.bass:0;
   const dy=pass===0?H*(1-feed)**3:0;
   for(let k=0;k<2;k++){

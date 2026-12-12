@@ -1,4 +1,4 @@
-import { setLightroomPhoto } from '../plugins/nyuko/lightroom';
+import { setLightroomPaused, setLightroomPhoto } from '../plugins/nyuko/lightroom';
 import { get, native, notice } from './sound';
 
 type Source = HTMLCanvasElement | HTMLImageElement | HTMLVideoElement;
@@ -104,7 +104,7 @@ export function setupCamera(open:()=>void,refresh:()=>void,play:()=>void) {
       // A paused program otherwise keeps the original Fuji frame indefinitely.
       play();
       display();
-    }else if(!photo)setLightroomPhoto(live,'LIVE');
+    }else if(!photo)setLightroomPhoto(live,'LIVE','frame');
     if(bridge)waitForFrame('Camera preview stalled. Try again.');
   }
   async function frame(data:string){
@@ -138,6 +138,8 @@ export function setupCamera(open:()=>void,refresh:()=>void,play:()=>void) {
   };
 
   async function begin(){
+    // While the deck is warming up, the renderer also fills preview tiles.
+    if(!window.macvjReady)return;
     const ticket=++generation;
     requested=true;notice('');controls();
     try{
@@ -209,6 +211,7 @@ export function setupCamera(open:()=>void,refresh:()=>void,play:()=>void) {
     }catch{notice('Recording unavailable in this browser.')}
   }
   async function importPhoto(file:File){
+    if(!window.macvjReady)return;
     const ticket=generation;
     const img=new Image(), url=URL.createObjectURL(file);
     try {
@@ -238,6 +241,7 @@ export function setupCamera(open:()=>void,refresh:()=>void,play:()=>void) {
   });
   window.addEventListener('pagehide',stop);
   return {
+    setPaused:setLightroomPaused,
     show(on:boolean){
       if(enabled===on)return;
       enabled=on;panel.hidden=!on;

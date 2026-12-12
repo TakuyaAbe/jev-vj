@@ -146,7 +146,7 @@ function composeSpread(book:Book,i:number){
     const count=recto?split:lines.length-split;
     return start-width*(recto?n:n-split)/(count-1);
   };
-  const aim=[0,6,3,6,4,4][i]!;
+  const aim=[0,7,0,6,4,4][i]!;
   const moving=lines.findIndex((row,k)=>row.paragraph===aim&&row.text.length===book.rows&&lines[k+1]?.paragraph===aim);
   const target=moving<0?0:moving;
   lines.forEach((row,n)=>{
@@ -158,6 +158,68 @@ function composeSpread(book:Book,i:number){
     }else run(c,row.text,x,top,em,pitch,book);
   });
   return {sheet,columns:lines.map((_,n)=>center(n)),lead:lines[target]!,next:lines[target+1]!,right:center(target),left:center(target+1),pitch,em};
+}
+
+// The diary counts four dancers from the window. On the second pass the
+// first is absent: the other three keep dancing around her empty cell.
+function rehearsal(c:C,ch:string,b:number,a:RenderInput,lift:number){
+  const ensemble=ramp(b,6,7.6)-ramp(b,9.8,11);
+  const absent=ramp(b,7.7,8)-ramp(b,9,9.6);
+  const size=1+lift*(1-ensemble)*(1.3+.28*a.bass);
+  for(let n=3;n>=0;n--){
+    if(n&&ensemble===0)continue;
+    const phase=b*PI/2+n*PI/2;
+    const jump=(.5+.5*sin(phase))**2;
+    c.save();
+    c.translate((1.5-n)*1.14*ensemble,ensemble*(.33-jump*(.76+.61*a.bass)));
+    c.rotate(.16*ensemble*cos(phase));c.scale(size,size);
+    if(!n&&absent){
+      c.lineWidth=.027;c.strokeStyle='#184baa';c.strokeRect(-.5,-.5,1,1);
+      c.globalAlpha=1-absent;
+    }
+    box(c,-.5,-.5,1,1,n%2?'#202a43':'#1754b5');
+    c.fillStyle='#fffdf4';c.font='400 120px '+mincho;
+    c.textAlign='center';c.textBaseline='middle';c.scale(1/120,1/120);
+    cell(c,ch,0,0,110);
+    c.restore();
+  }
+}
+
+// On the eighth step the two strokes bow to each other. A second bow
+// opens the opposite page, where the same glyph has arrived upside down.
+function eighth(c:C,b:number,a:RenderInput,lift:number){
+  const bow=(at:number)=>ramp(b,at,at+.62)-ramp(b,at+.75,at+1.46);
+  const nod=bow(5.1)+bow(6.95);
+  const reverse=ramp(b,7.85,8.6)-ramp(b,10,11.3);
+  c.font='600 236px '+mincho;
+  c.textAlign='center';c.textBaseline='middle';
+  const imprint=()=>{
+    for(const side of [-1,1]){
+      c.save();
+      c.translate(side*82,67);
+      c.rotate(-side*nod*(.31+.19*a.bass));
+      c.translate(-side*82,-67);
+      c.beginPath();c.rect(side<0?-142:0,-140,142,280);c.clip();
+      c.fillText('八',0,0);c.restore();
+    }
+  };
+  const w=1+1.35*reverse;
+  c.save();c.globalAlpha=lift*.97;
+  box(c,-w*.5,-.5,w,1,'#fffaf1');
+  c.restore();
+  c.save();c.scale(1/236,1/236);
+  c.translate(159*reverse,0);
+  c.fillStyle='#151620';imprint();
+  if(reverse>0){
+    c.translate(-318,0);c.scale(-1,-1);
+    c.globalAlpha=reverse;c.fillStyle='#bf2419';imprint();
+  }
+  c.restore();
+  if(lift>.98){
+    c.strokeStyle='#3267a8';c.lineWidth=.0028;
+    c.strokeRect(-w/2,-.5,w,1);
+    for(const x of [-w/2,w/2])for(const y of [-.5,.5])box(c,x-.012,y-.012,.024,.024,'#3267a8');
+  }
 }
 
 function proof(c:C,spread:Spread,book:Book,i:number,b:number,a:RenderInput){
@@ -202,15 +264,27 @@ function proof(c:C,spread:Spread,book:Book,i:number,b:number,a:RenderInput){
   run(c,next.text.slice(1),left,top+(1-rest)*pitch,em,pitch,book);
   // Leave a clear passage between columns for the selected sort.
   const selected=inspect>.84&&move<1&&hold<.45;
-  c.save();c.translate(x,y+em*.5);c.scale(1-.34*travel,1-.34*travel);c.translate(-x,-y-em*.5);
-  if(selected)box(c,x-em*.56,y,em*1.12,pitch,'#1754b5');
-  c.textAlign='center';c.textBaseline='middle';c.fillStyle=selected?'white':book.ink;
-  c.font='400 '+em+'px '+mincho;
-  cell(c,next.text[0]!,x,y+em*.5,em);c.restore();
-  if(i===2&&b<5.35){
+  const eighthStep=i===2&&next.text[0]==='八';
+  const lift=eighthStep?ramp(b,3.45,5)-ramp(b,11.4,13.2):i===4?ramp(b,4,5.9)-ramp(b,11,12.7):0;
+  if(lift){
+    const sx=x+(624+pan-x)*lift;
+    const sy=(y+em*.5)*(1-lift)+(372+(focusY-372)*inspect)*lift;
+    const scale=em*1.12*(1-lift)+lift*((eighthStep?373:218)+34*a.sub)/zoom;
+    c.save();c.translate(sx,sy);c.scale(scale,scale);
+    if(eighthStep)eighth(c,b,a,lift);
+    else rehearsal(c,next.text[0]!,b,a,lift);
+    c.restore();
+  }else{
+    c.save();c.translate(x,y+em*.5);c.scale(1-.34*travel,1-.34*travel);c.translate(-x,-y-em*.5);
+    if(selected)box(c,x-em*.56,y,em*1.12,pitch,'#1754b5');
+    c.textAlign='center';c.textBaseline='middle';c.fillStyle=selected?'white':book.ink;
+    c.font='400 '+em+'px '+mincho;
+    cell(c,next.text[0]!,x,y+em*.5,em);c.restore();
+  }
+  if(i===2&&b<4.2&&!lift){
     // Reveal a chapter from the title, following the right-to-left reading order.
     for(const [k,cx] of spread.columns.entries()){
-      const start=.28*(k-6);
+      const start=.21*(k-6);
       const fraction=ramp(b,start,start+.83);
       if(fraction<1)box(c,cx-15,top-2+(body+18)*fraction,32,(body+18)*(1-fraction),book.paper);
     }

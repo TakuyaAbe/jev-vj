@@ -185,34 +185,42 @@ function matte(c:C,b:number,a:RenderInput) {
 }
 
 function spectrum(c:C,b:number,a:RenderInput) {
-  box(c,0,0,928,522,'#001918');
-  const colors=['#09a590','#53ffe1','#f6fc6c'];
+  box(c,0,0,928,522,'#02191d');
+  const colors=['#27cdb3','#63ffe1','#fbff77'];
   for(let k=0;k<30;k++){
     line(c,32*k,0,32*k,522,'#143432');line(c,0,32*k,928,32*k,'#143432');
   }
-  const expand=step(b,3.5,9)-step(b,12,16);
-  c.save();c.translate(464,261);c.rotate(b*.31);
-  const wave=Math.min(1,.17+a.energy);
-  for(let j=0;j<8;j++){
+  const expand=step(b,3.5,9)-step(b,12,16),phase=b*tau/16;
+  const breath=11*Math.exp(-6*(b%1))+31*a.bass+19*a.sub;
+  c.save();c.translate(464,261);c.rotate(phase);c.lineJoin='round';
+  // The five lobes open on the kick. The faster ripples follow the live
+  // waveform while the upper bins pull apart the outer rings.
+  for(let j=0;j<10;j++){
+    const f=j/9;
     c.beginPath();
     for(let k=0;k<=256;k++){
       const theta=k*tau/256;
-      const bass=(a.spectrum[k%256]??0)/255;
+      const bin=(a.spectrum[k%256]??0)/255;
       const h=(a.wave[k%256*4]??0);
-      const r=48+j*(18+23*expand)+(16+44*wave)*cos(theta*5+.44*b+j*.14)+17*sin(13*theta-b)+bass*(26+12*j)+34*h;
-      const x=r*cos(theta),y=r*sin(theta);
-      if(!j)c.moveTo(0,0);
-      c.lineTo(x,y);
+      const petal=cos(theta*5+phase+j*(.085+.13*expand));
+      const r=51+j*(15+28*expand)+breath
+        +(18+27*f+breath*.65)*petal+(6+21*a.high)*sin(13*theta-3*phase+j*.12)
+        +bin*(14+69*f)+26*h;
+      c.lineTo(r*cos(theta),r*sin(theta));
     }
-    c.closePath();c.strokeStyle=j?colors[j%3]!:'#a2fa4f38';c.lineWidth=j?1.8:1;c.stroke();
+    c.closePath();c.strokeStyle=colors[j%3]!;
+    const weight=2.6+1.4*expand+2.5*a.mid+(j%3===2?1.4:0);
+    c.globalAlpha=.14;c.lineWidth=weight*3;c.stroke();
+    c.globalAlpha=1;c.lineWidth=weight;c.stroke();
   }
   c.restore();
+  applyArtwork(c,0,0,928,522);
   for(let k=0;k<2;k++){
     c.save();c.translate(k?867:59,261);
     for(let j=0;j<50;j++){
       const col=j>41?red:j>32?'#fff23a':aqua;
       const amp=(a.spectrum[2+j*2]??0)/255;
-      const h=3+amp*81+Math.abs(21*sin(j*.22+b+k));
+      const h=3+amp*81+Math.abs(21*sin(j*.22+phase*3+k));
       box(c,-h*.5,191-8*j,h,5,col);
     }
     c.restore();
@@ -455,7 +463,7 @@ export function drawMotionFile(c:C,i:number,b:number,a:RenderInput):void {
   c.translate(784+16*u,365+85*u);c.scale(1+.74*u,1+.74*u);c.translate(-464,-261);
   c.beginPath();c.rect(0,0,928,522);c.clip();
   [cinema,folding,matte,spectrum,roto,station,foundry,relay][i]!(c,b,a);
-  // The track matte and roto brush place their tool overlays after filtering.
-  if(i!==2&&i!==4)applyArtwork(c,0,0,928,522);
+  // The track matte, meters and roto brush place tool overlays after filtering.
+  if(i!==2&&i!==3&&i!==4)applyArtwork(c,0,0,928,522);
   c.restore();
 }

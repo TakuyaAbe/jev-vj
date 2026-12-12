@@ -1,7 +1,5 @@
 import type { RenderInput } from '../../types';
-import {applyArtwork} from './artwork';
 import {courtFigure} from './vector';
-import {phototypeParts as machine} from './shashoku';
 import {column,ruby} from './layout-type';
 import {type C,TAU,ramp,box,label,line,fill,points,dot,ellipse,fade,type,grain,mincho,cursor} from './print-tools';
 
@@ -250,7 +248,6 @@ function revolve(c:C,b:number,a:RenderInput) {
 }
 
 // Id: short fiction with one small moving illustration on the verso.
-const characters=['殿','姫','盃','島','酒','鼓','拍','調','笛','謡','左','右','傘','沓','笠'];
 const stories=[
   {
     title:'十六番目',tint:'#a02d1e',leaf:'#f8f2df',
@@ -369,90 +366,69 @@ function fiction(c:C,b:number,a:RenderInput,lamp:boolean) {
   grain(c,.069);c.restore();
 }
 
-function letterCase(c:C,b:number,a:RenderInput) {
-  const {base,plate,metal,marks,dial,zoom,tag,bolt}=machine;
-  base(c,'#2a353c');
-  const pull=wave(b,6,11,13,16);
-  zoom(c,1070,418,1+.51*pull);
-  plate(c,40,29,1519,842);
-  box(c,99,137,561,566,'#101812');
-  const pick=Math.min(14,Math.floor(b)), next=pick===14?0:pick+1;
-  const grid=(j:number)=>[156+(j%5)*111,236+Math.floor(j/5)*179];
-  const active=grid(pick),dest=grid(next),u=ramp(b%1,.61,.99);
+// A 2 / 3 / 5 / 2 / 3-line poem, one sort for each figure on the tiers.
+const poem=['夜の','底から','桃の花びら','ひと','ひら。'].join('');
+export function letterCase(c:C,b:number,a:RenderInput) {
+  box(c,0,0,1600,900,'#100f0e');
+  const pick=Math.min(14,Math.floor(b)), next=(pick+1)%15;
+  const grid=(j:number)=>[111+(j%5)*122,195+Math.floor(j/5)*247];
+  const active=grid(pick),dest=grid(next),u=pick<14?ramp(b%1,.57,.96):ramp(b,15.48,16);
   const x=active[0]!*(1-u)+dest[0]!*u,y=active[1]!*(1-u)+dest[1]!*u;
   for(let j=0;j<15;j++){
     const [gx,gy]=grid(j) as [number,number];
-    box(c,gx-52,gy-85,105,160,j===pick?'#cc671e':'#1b2220');
-    type(c,characters[j]!,gx-40,gy-38,80,84,paper,mincho,600);
-    label(c,String(j+1).padStart(2,'0'),gx-42,gy-65,13,gold,500);
+    box(c,gx-60,gy-122,118,242,'#1d2022');
+    c.font='500 92px '+mincho;c.textAlign='center';c.textBaseline='middle';
+    c.fillStyle=paper;c.fillText(poem[j]!,gx,gy);
+    label(c,String(j+1).padStart(2,'0'),gx-46,gy-95,16,gold,500);
   }
-  applyArtwork(c,99,137,561,566);
-  metal(c,76,93,607,36);marks(c,98,95,68,8,ink);
-  metal(c,74,706,606,58);metal(c,x-13,106,26,y-170,true);
-  c.strokeStyle='#edcc7c';c.lineWidth=8;c.strokeRect(x-56,y-64,112,122);
-  box(c,x-54,y-61,109,116,'rgba(255,242,183,'+a.beatPulse*.6+')');
-  for(const sign of [-1,1])bolt(c,x+sign*49,y-64,7);
-  tag(c,103,786,221,'M — 15');
-  dial(c,547,794,60,b*PI/4,'H');
-  box(c,711,94,791,712,'#f6ecd5');
+  c.strokeStyle=gold;c.lineWidth=3;c.strokeRect(x-57,y-68,114,136);
+  box(c,x-57,y-68,114,136,'rgba(255,216,115,'+a.beatPulse*.51+')');
+  box(c,704,0,896,900,'#f6ecd5');
   for(let i=0;i<5;i++){
-    const cy=181+i*133;
-    box(c,746,cy+56,716,1,'#473628');
+    const cy=141+i*155;
+    box(c,754,cy+60,796,1,'#473628');
     for(let j=0;j<rows[i]!;j++){
       const index=starts[i]!+j;
-      const cx=1106+(j-(rows[i]!-1)/2)*144;
-      const k=ramp(b,index-.1,index+.5)*(1-ramp(b,15,16));
+      const cx=1152+(j-(rows[i]!-1)/2)*150;
+      const k=ramp(b,index-.07,index+.42)*(1-ramp(b,15.4,16));
       if(!k)continue;
       c.save();c.translate(cx,cy);c.scale(k,k);
-      const color=index===pick?red:ink;
-      fill(c,'M-60 44L-43 -10L0 -24L43 -10L60 44Z',color);
-      dot(c,0,-28,23,color);dot(c,0,-28,17,paper);dot(c,0,-51,8,color);
-      type(c,characters[index]!,-22,-7,44,43,paper,mincho);c.restore();
+      c.fillStyle=index===pick?red:ink;c.textAlign='center';c.textBaseline='middle';
+      c.font='600 98px '+mincho;c.fillText(poem[index]!,0,4);
+      dot(c,0,-61,11,c.fillStyle);box(c,-4,-81,8,15,c.fillStyle);
+      c.restore();
     }
   }
-  applyArtwork(c,711,94,791,712);
-  metal(c,696,56,824,27);metal(c,697,814,822,30);
 }
 
-function burn(c:C,b:number,a:RenderInput) {
-  const {base,disc,metal,marks,plate,dial,zoom}=machine;
-  base(c,'#2e2326');
-  const rise=wave(b,2,6,11,15),t=b*TAU/16;
-  zoom(c,801,406,1+.51*rise);
-  plate(c,10,47,1580,801,'#35292c');
-  const shift=(Math.floor(b)+ramp(b%1,.54,.92))*422;
-  const flare=a.beatPulse*.31+.22*rise;
-  box(c,0,167,1600,556,'#1e0c0e');
-  for(let i=0;i<6;i++){
-    const x=800+(i-2)*422-shift%422;
-    const z=(i+Math.floor(shift/422))%2;
-    const col=z?'#ff7f3e':'#fff0aa', bg=z?'#3b1410':'#8b2117';
-    box(c,x-205,210,410,470,bg);
-    const radius=141+flare*128+14*sin(t*4);
-    ellipse(c,x,376,radius,radius,fade(c.createRadialGradient(x,376,2,x,376,radius),'#fff4d9',col,'#ffc11e00'));
-    c.save();c.translate(x,390);
-    const k=.48+.09*a.bass;
-    c.scale(k,k);c.globalAlpha=.34+flare;c.drawImage(lantern(),-340,-319);c.restore();
-    type(c,z?'雪':'洞',x-74,289,148,169,z?'#301115':paper,mincho);
-    for(const yy of [177,693])for(let j=0;j<10;j++)box(c,x-199+42.2*j,yy,24,18,'#d2be8d',3);
+export function burn(c:C,b:number,a:RenderInput) {
+  const phrase='雪洞に灯がともる。',t=b*TAU/16;
+  const step=b*phrase.length/16;
+  const advance=Math.floor(step)+ramp(step%1,.66,.97);
+  const flare=a.beatPulse*.28+.14+.17*cos(t*2);
+  box(c,0,0,1600,900,'#170e0e');
+  for(let j=-2;j<=3;j++){
+    const x=800+(j-advance%1)*481;
+    const n=(j+Math.floor(advance)+phrase.length)%phrase.length;
+    const light=Math.max(0,1-Math.abs(x-800)/481);
+    box(c,x-236,104,472,690,'#5b1613');
+    const radius=151+flare*86+89*light;
+    ellipse(c,x,371,radius,radius,fade(c.createRadialGradient(x,371,2,x,371,radius),'#fff4d9','#ff9f48','#ffc11e00'));
+    c.save(); c.translate(x,370);
+    const k=.78+.095*a.bass;
+    c.scale(k,k);c.globalAlpha=.57+flare*.38;c.drawImage(lantern(),-340,-319);c.restore();
+    c.font='600 205px '+mincho;c.fillStyle='#201014';c.textAlign='center';c.textBaseline='middle';
+    c.fillText(phrase[n]!,x,388);
+    for(const yy of [45,821])for(let i=0;i<10;i++)box(c,x-234+48.1*i,yy,27,31,'#d2be8d',4);
+    label(c,String(n+1).padStart(2,'0'),x-201,752,22,paper);
   }
-  applyArtwork(c,0,167,1600,556);
-  for(const y of [133,723]){
-    metal(c,0,y,1600,34);marks(c,98,y,166,8,ink);
-  }
-  for(const x of [71,1529]){
-    metal(c,x-28,128,56,621,true);
-    for(const y of [139,748])disc(c,x,y,39);
-  }
-  dial(c,292,112,81,-b*PI/2,'Q');
-  dial(c,1272,770,81,b*PI/2,'H');
-  plate(c,573,65,455,105,'#28211f');
-  box(c,603,142,397,21,'#ffb62b');
-  fill(c,'M607 166H993L1103 717H497Z','rgba(255,192,55,'+flare*.48+')');
+  const w=19+47*a.beatPulse;
+  c.fillStyle=fade(c.createLinearGradient(800-w,0,800+w,0),'#fffadd00','#fbda8b38','#fffadd00');
+  c.fillRect(800-w,104,2*w,690);
 }
 
 const films:Record<number,[(c:C,b:number,a:RenderInput)=>void,(c:C,b:number,a:RenderInput)=>void]>={
-  1:[stack,exposure],2:[net,revolve],3:[(c,b,a)=>fiction(c,b,a,false),(c,b,a)=>fiction(c,b,a,true)],9:[letterCase,burn],
+  1:[stack,exposure],2:[net,revolve],3:[(c,b,a)=>fiction(c,b,a,false),(c,b,a)=>fiction(c,b,a,true)],
 };
 export function drawSpringPrint(c:C,bank:number,lamp:boolean,b:number,a:RenderInput):void {
   c.save();

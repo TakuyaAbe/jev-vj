@@ -5,6 +5,7 @@ import { ramp, sculpt } from './blender-objects';
 import { applyArtwork } from './artwork';
 import { festival } from './blender-festival';
 import { doll } from './portrait';
+import { modelNames, modelSkies, nightModels } from './after-space-model';
 
 type C=CanvasRenderingContext2D;
 export const blenderCues = [
@@ -25,9 +26,12 @@ const settings=[
   ['餅ピザ','Extrude','Offset','Elasticity','Layers','Stretch','Individual Faces'],
   ['ひな壇','Armature','Influence','Rotation','Levels','Preserve Volume','Vertex Groups'],
   ['ぼんぼり','Emission','Strength','Radius','Samples','Cast Shadow','Contact Shadows'],
+  ...modelNames.map((name,j)=>[name,['Curve','Wave','Array','Screw','Hook','Displace','Mirror','Array','Cast','Wave'][j]!,
+    'Factor','Offset','Iterations','Relative','Merge']),
 ];
-const surfaceNames=['Gold Thread','Celadon','Limestone','Silk','Anodized','Rice Cake','Gold Leaf','Washi'];
-const backgrounds=['#433341','#193553','#433029','#303a4f','#231649','#572438','#321324','#200d28'];
+const surfaceNames=['Gold Thread','Celadon','Limestone','Silk','Anodized','Rice Cake','Gold Leaf','Washi',
+  'Silk','Blue Steel','Ivory','Vermilion','Petal','Enamel','Ice','Lacquer','Nacre','Brocade'];
+const backgrounds=['#433341','#193553','#433029','#303a4f','#231649','#572438','#321324','#200d28',...modelSkies];
 function progress(i:number,b:number) {
   if(i===6)return ramp(b,5,8)-ramp(b,9,12);
   if(i===7)return .2+.7*(ramp(b,0,4)-ramp(b,12,16))+.08*Math.cos(b*Math.PI*2);
@@ -45,10 +49,12 @@ function amount(i:number,t:number){
 let renderer:T.WebGLRenderer|undefined;
 let failed=false;
 const assets=new Map<number,ReturnType<typeof sculpt>>();
+let night:ReturnType<typeof nightModels>|undefined;
 
 export function disposeBlender(){
   for(const asset of assets.values()) asset.dispose();
   assets.clear();
+  night?.dispose();night=undefined;
   if(renderer){
     renderer.dispose();
     renderer.forceContextLoss();
@@ -169,11 +175,17 @@ function viewport(c:C,i:number,b:number,a:RenderInput) {
         renderer.setClearColor(0,0);
         window.addEventListener('pagehide',disposeBlender);
       }
-      const scene=assets.get(i)??(i>=6?festival(i===7):sculpt(i));
-      assets.set(i,scene);
       if(!renderer.getContext().isContextLost()){
-        scene.move(b,a);
-        renderer.render(scene.scene,scene.camera);
+        if(i>=8){
+          night??=nightModels();
+          night.move(i-8,b,a);
+          renderer.render(night.scene,night.camera);
+        }else{
+          const scene=assets.get(i)??(i>=6?festival(i===7):sculpt(i));
+          assets.set(i,scene);
+          scene.move(b,a);
+          renderer.render(scene.scene,scene.camera);
+        }
         c.drawImage(renderer.domElement,0,0);
         return;
       }
@@ -183,12 +195,12 @@ function viewport(c:C,i:number,b:number,a:RenderInput) {
       disposeBlender();
     }
   }
-  diagram(c,i,b,a);
+  diagram(c,i>=8?(i-8)%5:i,b%16,a);
 }
 
 // The axis widget follows the perspective, including the roll on the stairwell.
 function gizmo(c:C,i:number) {
-  const q=assets.get(i)?.camera.quaternion.clone().invert();
+  const q=(i>=8?night:assets.get(i))?.camera.quaternion.clone().invert();
   const ax=[new T.Vector3(1,0,0),new T.Vector3(0,0,-1),new T.Vector3(0,1,0)];
   const x=1211,y=133;
   c.save();c.lineWidth=3;
@@ -367,8 +379,9 @@ export function drawSculpture(c:C,lamp:boolean,b:number,a:RenderInput):void {
 export function blender(c:C,i:number,b:number,a:RenderInput):void {
   c.save();
   try {
-    b=(b%16+16)%16;
-    const p=progress(i,b);
+    const longBeat=b;
+    b=i>=8?b/4:(b%16+16)%16;
+    const p=i>=8?.5-.46*Math.cos(b*Math.PI/2):progress(i,b);
     const dive=ramp(b,5.5,8.4)-ramp(b,12,14.5);
     box(c,0,0,1600,900,line);
     c.beginPath();c.rect(0,0,1600,900);c.clip();
@@ -377,7 +390,7 @@ export function blender(c:C,i:number,b:number,a:RenderInput):void {
     c.translate(-800+160*dive,-450+44*dive);
     c.save();c.translate(0,63);
     c.beginPath();c.rect(0,0,width,height);c.clip();
-    viewport(c,i,b,a);
+    viewport(c,i,i>=8?longBeat:b,a);
     applyArtwork(c,0,0,width,height);
     c.restore();
     if (dive<1) {

@@ -8,8 +8,8 @@ export function setArtworkFilter(c:C,filter:Filter|undefined) {
 
 // Called at the boundary between the document and its surrounding chrome.
 // Use the actual camera transform, including a dive into the artboard.
-export function applyArtwork(c:C,x:number,y:number,w:number,h:number) {
-  const filter=filters.get(c);
+export function applyArtwork(c:C,x:number,y:number,w:number,h:number,stage:C=c) {
+  const filter=filters.get(stage);
   if(!filter)return;
   const m=c.getTransform();
   const left=Math.max(0,Math.ceil(m.a*x+m.e));

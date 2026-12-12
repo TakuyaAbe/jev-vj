@@ -158,7 +158,7 @@ function frontal(c:C,k:number){
     }
   }
 }
-function portrait(id:number){
+export function portrait(id:number){
   if(proofs[id])return proofs[id]!;
   const el=document.createElement('canvas');el.width=920;el.height=640;
   const c=el.getContext('2d')!;c.scale(2,2);c.translate(230,160);
@@ -208,7 +208,7 @@ function face(c:C,k:number,b:number,vol:number){
 }
 
 type Tile={x:number,y:number,w:number,h:number,id:number,kind?:'share'|'voice'|'menu'};
-function layout(i:number,b:number){
+function layout(i:number,b:number,a:RenderInput){
   const tiles:Tile[]=[];
   if(i===6){
     const levels=1+4*(ramp(b,0,7)-ramp(b,14,16));
@@ -220,6 +220,25 @@ function layout(i:number,b:number){
         const w0=(w-11)*t,h0=(h-11)*t;
         tiles.push({x:800+(n-r/2)*w-w0/2,y:58+r*h,w:Math.max(1,w0),h:Math.max(1,h0),id:tiles.length%6});
       }
+    }
+  }else if(i===2){
+    // Make room for each speaker, passing the extra width to the next
+    // column without opening a gap between their video tiles.
+    const active=floor(b)%6,next=(active+1)%6;
+    const pass=ramp(b%1,.45,1),lift=peak(b)*(.63+.34*a.bass);
+    let y=58;
+    for(let row=0;row<2;row++){
+      const speaking=(row===floor(active/3)?1-pass:0)+(row===floor(next/3)?pass:0);
+      const h=372+lift*(2*speaking-1)*110;
+      let x=18;
+      for(let col=0;col<3;col++){
+        const id=row*3+col;
+        const share=(id===active?1-pass:0)+(id===next?pass:0);
+        const w=1576/3+lift*(3*share-speaking)*144;
+        tiles.push({x,y,w:w-12,h:h-12,id});
+        x+=w;
+      }
+      y+=h;
     }
   }else if(i===1||i===3||i===5){
     tiles.push({x:18,y:58,w:1182,h:732,id:0,kind:i===1?'share':i===3?'voice':'menu'});
@@ -479,12 +498,25 @@ function feed(c:C,t:Tile,j:number,i:number,b:number,a:RenderInput,active:boolean
 }
 const reactions=['💙','👏','😂','😮','🎉','👍','❤️','🔥','🌸'];
 const glyphs:HTMLCanvasElement[]=[];
-const marks=['✳','✶','♥','✷','✦','＊','✸','✱','✧'];
 const printedMarks:HTMLCanvasElement[]=[];
 function printMark(i:number){
   if(printedMarks[i])return printedMarks[i]!;
-  const el=document.createElement('canvas');el.width=el.height=124;
-  label(el.getContext('2d')!,marks[i]!,62,62,98,i%3?'#d7c8a7':'#ba3b28',400,'center');
+  const el=document.createElement('canvas');el.width=el.height=256;
+  const c=el.getContext('2d')!;
+  c.translate(128,128);
+  const paper=['#ff4939','#ffd758','#fff2c6'][i%3]!;
+  const rays=[8,5,0,12,4,6,10,7,4][i]!;
+  if(!rays)fill(c,'M0 108C-216 -35 -75 -164 0 -69C75 -164 216 -35 0 108Z',paper);
+  else{
+    c.beginPath();
+    for(let j=0;j<rays*2;j++){
+      const angle=PI*j/rays-PI/2,r=j%2?39+7*(i%3):121;
+      c.lineTo(r*cos(angle),r*sin(angle));
+    }
+    c.closePath();c.fillStyle=paper;c.fill();
+    c.globalCompositeOperation='destination-out';
+    dot(c,0,0,i%2?22:11,'black');
+  }
   return printedMarks[i]=el;
 }
 function reaction(i:number){
@@ -494,20 +526,35 @@ function reaction(i:number){
   label(ctx,reactions[i]!,112,112,180,white,400,'center');
   return glyphs[i]=el;
 }
-function storm(c:C,b:number,a:RenderInput){
-  const p=peak(b),q=pulse(b,a);
-  for(let j=0;j<27;j++){
-    const t=(b/5+.6180339*j)%1;
-    if(j>4+21*p)continue;
-    const x=800+(mathSeed(j)-.5)*(492+1384*t)+107*sin(10*t+j);
-    const y=813-878*t+41*sin(j+8*t);
-    const size=(21+70*p*mathSeed(j+111))*(.81+q*.42)*sin(t*PI)**.45;
-    c.save();c.translate(x,y);c.rotate(.45*sin(j+8*t));
-    c.drawImage(printMark(j%9),-size/2,-size/2,size,size);c.restore();
+function storm(c:C,tiles:Tile[],b:number,a:RenderInput){
+  const p=peak(b),q=pulse(b,a),chorus=ramp(b,5,8)-ramp(b,11,14);
+  // The first mark rises from the reaction tray. On the third bar the
+  // replies spread to all six feeds, still clipped below the controls.
+  for(const t of tiles){
+    const lead=t.id===floor(b)%6,delay=lead?0:.07*(t.id+1);
+    const age=b%1-delay,amount=lead?1:chorus;
+    if(age<0||!amount)continue;
+    const flight=ramp(age,0,.44),fade=1-ramp(age,.48,.99-delay);
+    const reach=(1-(1-age)**3)*(142+p*174+88*a.bass)*amount;
+    const x=t.x+t.w*.5,y=t.y+t.h*.48;
+    c.save();c.translate(x,y);
+    c.globalAlpha=amount*fade;
+    const launch=1-ramp(b,0,.65);
+    const size=amount*(75+p*175+98*q)*(1-flight*.84);
+    c.drawImage(printMark((floor(b)+t.id)%9),(634-x)*launch-size*.5,(735-y)*launch-size*.5,size,size);
+    if(b>=1)for(let j=0;j<12;j++){
+      const angle=TAU*j/12+t.id+.36*age;
+      const r=reach*(j%2?.69:1);
+      const s=(36+50*p+52*a.high)*(j%2?.64:1)*Math.sqrt(flight);
+      c.save();c.rotate(angle);
+      box(c,r*(.52+.41*flight),-3,r*(.48-.41*flight),6,j%2?'#ff583e':'#ffe2a0');
+      c.drawImage(printMark((j+t.id)%9),r-s/2,-s/2,s,s);
+      c.restore();
+    }
+    c.restore();
   }
 }
-function mathSeed(n:number){const x=sin(n*812.3)*7372.3;return x-floor(x)}
-function overlay(c:C,t:Tile,j:number,i:number,b:number,a:RenderInput,active:boolean){
+export function overlay(c:C,t:Tile,j:number,i:number,b:number,a:RenderInput,active:boolean){
   const {x,y,w,h}=t,q=pulse(b,a);
   const person=i===6?['女雛','男雛','桃山','紅','緋','藍','笛','太鼓','小鼓','大鼓','謡','仕丁 一','仕丁 二','仕丁 三','橘'][j]!:i===7?'Light '+String(j+1).padStart(2,'0'):people[t.id]!;
   const title=t.kind==='share'?'女雛 (Presentation)':t.kind==='menu'?'OKACHI DOMINO CLUB':t.kind==='voice'?'字間くん':person+(i===0?' ('+(j+1)+')':'');
@@ -534,7 +581,7 @@ function overlay(c:C,t:Tile,j:number,i:number,b:number,a:RenderInput,active:bool
 function pointer(c:C,x:number,y:number,down:boolean){
   c.save();c.translate(x,y);c.scale(.56,.56);cursor(c,0,0,down);c.restore();
 }
-function controls(c:C,i:number,b:number,count:number){
+export function controls(c:C,i:number,b:number,count:number){
   const muted=i===3&&b<8,raised=i===4&&b>1&&b<14;
   const title=who[i]!;
   label(c,'7:03 PM',24,849,15,white,450);
@@ -583,7 +630,7 @@ function controls(c:C,i:number,b:number,count:number){
 }
 export function drawMeetFile(c:C,i:number,b:number,a:RenderInput):void{
   b=(b%16+16)%16;
-  const tiles=layout(i,b);
+  const tiles=layout(i,b,a);
   const active=i===3?(b<8?-1:0):i===1||i===5?0:floor(b*(i===0?4:1))%tiles.length;
   c.save();
   box(c,0,0,1600,900,dark);
@@ -594,7 +641,7 @@ export function drawMeetFile(c:C,i:number,b:number,a:RenderInput):void{
   for(const t of tiles)c.roundRect(t.x,t.y,t.w,t.h,16);
   c.clip();
   tiles.forEach((t,j)=>feed(c,t,j,i,b,a,j===active));
-  if(i===2)storm(c,b,a);
+  if(i===2)storm(c,tiles,b,a);
   applyArtwork(c,18,58,1564,732);
   c.restore();
   tiles.forEach((t,j)=>overlay(c,t,j,i,b,a,j===active));

@@ -2,6 +2,7 @@ import {mark} from './marks';
 import type { RenderInput } from '../../types';
 import { applyArtwork } from './artwork';
 import { box, cursor, dot, label } from './desk';
+import { shell } from './shell';
 import { ease, gothic, grotesk, imprint } from '../press/composition';
 
 type C = CanvasRenderingContext2D;
@@ -50,33 +51,30 @@ export interface FigFile {
   size:[number,number];
   swatch:string;
 }
-function panels(c:C,i:number,file?:FigFile) {
-  const prototypeTab=i===2,bg='#29292b',dim='#adadb2';
-  const text='#efeff0',rule='#404042';
-  const highlight='#134264',purple='#c397ff';
-  const title=file?.title??'雛祭_最終の最終',pages=file?.pages??titles;
+const bg='#29292b',dim='#adadb2',text='#efeff0',rule='#404042';
+function panelTools(c:C){
+  c.lineCap='round';c.lineJoin='round';
   const txt=(s:string,x:number,y:number,col=text,w=400,size=11.5)=>label(c,s,x,y,size,col,w);
   const chevron=(x:number,y:number)=>stroke(c,new Path2D('M'+x+' '+y+'l3 3 3 -3'),dim,1.15);
   const plus=(x:number,y:number)=>{box(c,x-5,y,11,1,text);box(c,x,y-5,1,11,text);};
-  const heading=(s:string,y:number,add=false)=>{
-    box(c,1320,y-18,280,1,rule);
-    txt(s,1336,y,text,590,12);
-    if(add)plus(1576,y);
-  };
-  const input=(s:string,x:number,y:number,w:number,menu=false)=>{
-    field(c,x,y,w,s);if(menu)chevron(x+w-17,y+12);
-  };
-  c.lineCap='round';c.lineJoin='round';
+  return {txt,chevron,plus};
+}
+function tab(c:C,caption:string){
+  const {txt,plus}=panelTools(c);
   box(c,0,0,1600,43,'#18181a');
   ['#ff5e59','#ffbe2e','#2fc841'].forEach((col,j)=>dot(c,20+j*20,21,6,col));
   stroke(c,new Path2D('M85 21l8 -7 8 7v8h-16v-8'),dim,1.4);
   box(c,119,7,264,36,bg,8);box(c,119,27,264,16,bg);
   box(c,134,18,13,13,'#13b68b',3);
   stroke(c,new Path2D('M137 21l7 4-4 1-2 2z'),'white',1);
-  txt(title+'  /  '+pages[file?0:i],155,25,text,450);
+  txt(caption,155,25,text,450);
   txt('×',360,25,dim,400,15);plus(405,24);
+}
+function navigation(c:C,i:number,file?:FigFile){
+  const {txt,plus,chevron}=panelTools(c);
+  const highlight='#134264',purple='#c397ff';
+  const title=file?.title??'雛祭_最終の最終',pages=file?.pages??titles;
   box(c,0,43,229,857,bg);box(c,228,43,1,857,rule);
-  box(c,1320,43,280,857,bg);box(c,1320,43,1,857,rule);
   // Monochrome mark and sidebar toggle at their actual toolbar scale.
   mark(c,4,25,68,17,text);
   chevron(40,67);stroke(c,new Path2D('M191 62h16v13h-16zM197 62v13'),text,1.3);
@@ -103,6 +101,19 @@ function panels(c:C,i:number,file?:FigFile) {
     stroke(c,toolIcons[j===0?1:root?7:j%3===2?4:2]!,root&&j?purple:dim,1.85);c.restore();
     txt(s,x+21,y,root&&j?purple:text,root?500:400);
   });
+}
+function inspector(c:C,i:number) {
+  const {txt,plus,chevron}=panelTools(c);
+  const prototypeTab=i===2;
+  const heading=(s:string,y:number,add=false)=>{
+    box(c,1320,y-18,280,1,rule);
+    txt(s,1336,y,text,590,12);
+    if(add)plus(1576,y);
+  };
+  const input=(s:string,x:number,y:number,w:number,menu=false)=>{
+    field(c,x,y,w,s);if(menu)chevron(x+w-17,y+12);
+  };
+  box(c,1320,43,280,857,bg);box(c,1320,43,1,857,rule);
   stroke(c,new Path2D('M1476 64l10 7-10 7z'),text,1.5);chevron(1496,70);
   box(c,1524,56,61,31,blue,7);label(c,'Share',1554,72,12,'white',520,'center');
   box(c,1320,97,280,1,rule);
@@ -147,14 +158,15 @@ function panels(c:C,i:number,file?:FigFile) {
     heading('Appearance',503);txt('◉       ◇',1531,503,dim);
     input('◐     100%',1336,522,121);input('╭      0',1463,522,121);
     heading('Fill',581,true);
-    const swatch=file?.swatch??(i===1?'FFDB44':'FF4566');
-    input('         '+swatch,1336,601,130);box(c,1342,606,17,17,'#'+swatch,3);
     input('100%',1470,601,61);txt('◉      −',1544,614,dim);
     heading('Stroke',662,true);heading('Effects',706,true);
     input('◒     Drop shadow',1336,726,196,true);txt('◉      −',1544,739,dim);
     heading('Layout guides',786,true);heading('Export',828,true);
     input('1x',1336,848,76,true);input('PNG',1418,848,114,true);txt('⋯      −',1544,861,dim);
   }
+}
+function toolbar(c:C){
+  const {chevron}=panelTools(c);
   c.save();c.shadowColor='#1113';c.shadowBlur=16;c.shadowOffsetY=4;
   box(c,572,828,404,49,bg,13);c.restore();
   toolIcons.forEach((p,j)=>{
@@ -371,21 +383,41 @@ function prototype(c:C,b:number,a:RenderInput) {
   c.restore();
 }
 
-let chrome:HTMLCanvasElement | undefined;
-let cached='';
-export function figBoard(c:C,i:number,b:number,draw:()=>void,file?:FigFile) {
+function panels(){
+  const {canvas,context,strip}=shell(1.25);
+  tab(context,'');
+  box(context,0,43,229,857,bg);box(context,228,43,1,857,rule);
+  box(context,1320,43,280,857,bg);box(context,1320,43,1,857,rule);
+  toolbar(context);
+  const top=strip(0,0,424,40),left=strip(0,44,232,856),right=strip(1320,44,280,856);
+  let active='';
+  return (i:number,file?:FigFile)=>{
+    const id=file?.title??String(i);
+    if(active!==id){
+      const caption=(file?.title??'雛祭_最終の最終')+'  /  '+(file?.pages[0]??titles[i]);
+      top(id,c=>tab(c,caption));
+      left(id,c=>navigation(c,i,file));
+      right(String(i),c=>inspector(c,i));
+      if(i!==2){
+        const swatch=file?.swatch??(i===1?'FFDB44':'FF4566');
+        box(context,1334,599,134,31,bg);
+        field(context,1336,601,130,'         '+swatch);
+        box(context,1342,606,17,17,'#'+swatch,3);
+      }
+      active=id;
+    }
+    return canvas;
+  };
+}
+let chrome:ReturnType<typeof panels>|undefined;
+export function figBoard(c:C,i:number,b:number,draw:()=>void,file?:FigFile,guides?:()=>void) {
   c.save();
   box(c,0,0,1600,900,'#141416');
-  const id=file?.title ?? String(i);
-  if(!chrome||cached!==id){
-    chrome??=document.createElement('canvas');
-    chrome.width=2000;chrome.height=1125;
-    const g=chrome.getContext('2d')!;g.scale(1.25,1.25);panels(g,i,file);cached=id;
-  }
   c.save();c.beginPath();c.rect(229,43,1091,857);c.clip();
   draw();
   applyArtwork(c,229,43,1091,857);
-  c.restore(); c.drawImage(chrome,0,0,1600,900);
+  guides?.();
+  c.restore(); c.drawImage((chrome??=panels())(i,file),0,0,1600,900);
   const num=file?2:i===0?people(b):i===1?3:2;
   for(let k=0;k<Math.min(num,4);k++) {
     const x=1350+k*25;

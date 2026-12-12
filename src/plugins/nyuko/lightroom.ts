@@ -1,9 +1,10 @@
 import {mark} from './marks';
 import type { RenderInput } from '../../types';
 import { applyArtwork } from './artwork';
+import {exposureLooks,filmCurve,exposeEdition} from './after-exposure';
 import { springPrint, menuPrint } from './lightroom-print';
 import { drawSculpture } from './blender';
-import { type C, box, cursor, dot, fade, label, line, points } from './print-tools';
+import { type C, box, cursor, dot, fade, label, line, points, ramp } from './print-tools';
 
 export const lightroomFiles = [
   ['露光量・銀残し','低音が光を増幅する。色を抑えて黒を締めた銀残しのルック'],
@@ -15,13 +16,18 @@ export const lightroomFiles = [
 type Photo=HTMLCanvasElement|HTMLImageElement|HTMLVideoElement;
 let input:Photo|null=null;
 let fileName='';
+let paused=false;
+let displayed:ReturnType<typeof developFrame>|undefined;
 let source:C|undefined,probe:C|undefined,menu:C|undefined,proof:C|undefined;
 const previews:C[]=[];
 const bins=[new Float32Array(104),new Float32Array(104),new Float32Array(104)];
 const looks=['Bleach Bypass','Cherry Blossom','Red Filter','Light Leak','Solarize','Mochi Pizza','Vermilion Plate','Lantern Glow'];
 const {sin,cos,PI,min,max,round,floor}=Math;
 const white='#efefef',light='#b8b8ba',body='#313133',grey='#212123',black='#151516';
-export function setLightroomPhoto(photo:Photo|null,name:string):void{
+export function setLightroomPaused(value:boolean){paused=value}
+export function setLightroomPhoto(photo:Photo|null,name:string,change:'source'|'frame'='source'):void{
+  // A capture, Go Live, reset or disconnect replaces even a paused exposure.
+  if(change==='source'||!photo)displayed=undefined;
   if(!photo&&!input){fileName=name;return}
   input=photo;fileName=name;
   // Native frames arrive as distinct Image objects. Reuse the buffers until
@@ -31,9 +37,9 @@ export function setLightroomPhoto(photo:Photo|null,name:string):void{
     previews.length=0;
   }
 }
-function sheet(w:number,h:number){
+function sheet(w:number,h:number,willReadFrequently=true){
   const el=document.createElement('canvas');el.width=w;el.height=h;
-  return el.getContext('2d',{willReadFrequently:true})!;
+  return el.getContext('2d',{willReadFrequently})!;
 }
 function dimensions(photo:Photo){
   if(photo instanceof HTMLVideoElement)return photo.readyState<2?[0,0] as const:[photo.videoWidth,photo.videoHeight] as const;
@@ -41,16 +47,14 @@ function dimensions(photo:Photo){
   return [photo.width,photo.height] as const;
 }
 function getPhoto(i:number,b:number,p:number){
+  const [w,h]=input?dimensions(input):[0,0];
+  const live=w&&h?input:null;
   if(i===5){
     menu??=sheet(1200,720);
-    menuPrint(menu,b,p);
-    return menu.canvas;
+    menuPrint(menu,b,p,live??undefined,w,h);
+    return {photo:menu.canvas,hasInput:!!live};
   }
-  if(input){
-    const [w,h]=dimensions(input);
-    if(w&&h)return input;
-  }
-  return springPrint();
+  return {photo:live??springPrint(),hasInput:!!live};
 }
 const lut=[new Uint8ClampedArray(256),new Uint8ClampedArray(256),new Uint8ClampedArray(256)] as const;
 function intensity(i:number,b:number,a:RenderInput){
@@ -59,6 +63,7 @@ function intensity(i:number,b:number,a:RenderInput){
 }
 // Channel curves in sRGB. The plot uses the same tables as the developed print.
 function curves(i:number,p:number,b:number){
+  if(i>=8)return filmCurve(lut,i-8,p,b);
   for(let j=0;j<256;j++){
     const x=j/255;
     for(let k=0;k<3;k++){
@@ -119,16 +124,55 @@ function develop(c:C,i:number,b:number,p:number){
   if(i===3)leak(c,w,h,b,p);
 }
 let plate:C|undefined,screen:C|undefined;
-function expose(c:C,lamp:boolean,b:number,a:RenderInput,p:number){
+let lake:C|undefined;
+function reflection(photo:HTMLCanvasElement,b:number,a:RenderInput){
+  const tide=ramp(b,1,9)-ramp(b,9,15.75);
+  if(!tide)return photo;
+  const {width:w,height:h}=photo;
+  if(!lake||lake.canvas.width!==w||lake.canvas.height!==h)lake=sheet(w,h,false);
+  const c=lake;
+  c.drawImage(photo,0,0);
+  const swell=ramp(tide,0,.24);
+  const shore=round(h*(.68-tide*(.23+.046*a.bass)+.024*swell*sin(b*PI/2)));
+  const depth=h-shore;
+  if(shore<2||depth<1)return photo;
+  c.save();c.translate(0,shore);c.scale(1,-1);
+  // Sample the exposed sky upside down. Advancing crests compress its
+  // reflection into bands. No strip ever reuses a previous frame.
+  const stride=Math.ceil(depth/88),reach=min(shore-1,depth*1.64);
+  for(let y=0;y<depth;y+=stride){
+    const band=min(stride,depth-y),u=y/depth;
+    const phase=u*16+b*PI/2;
+    const crest=(.5+.5*cos(phase))**8;
+    const ripple=sin(61*u+PI*b)+.6*cos(124*u+b*PI/2);
+    const edge=.108*u;
+    const shift=(.011+.046*tide+.029*a.bass)*u*(.69*sin(phase)+.34*ripple);
+    const v=min(1,max(0,u+.023*ripple*u+.055*tide*sin(phase)*min(1,5*u)));
+    const sy=shore-v*reach,sh=min(sy,max(1,band*reach/depth));
+    c.globalAlpha=swell;
+    c.drawImage(photo,w*(edge+shift),sy-sh,w*(1-2*edge),sh,0,-y-band,w,band);
+    c.globalAlpha=swell*(.22+u*.29);
+    box(c,0,-y-band,w,band,'#130d53');
+    if(crest>.1){
+      c.globalAlpha=swell*crest*(.44+.44*a.high);
+      for(let j=0;j<5;j++){
+        const x=(j+.25+.21*sin(j*2.7+u*136+b*PI/2))*w/5;
+        box(c,x,-y-band,w*(.072+.057*cos(u*121+j*2.5)),band*.55,'#ffc8dc');
+      }
+    }
+  }
+  c.restore();
+  return c.canvas;
+}
+function expose(c:C,sculpture:HTMLCanvasElement,lamp:boolean,b:number,a:RenderInput,p:number){
   const {width:w,height:h}=c.canvas;
-  plate??=sheet(1280,686);
-  drawSculpture(plate,lamp,b,a);
   const scale=min(h/686*1.13,w/(lamp?490:842)*1.1);
   const x=w*(.5+(lamp?.18:.064)*sin(PI*b/8))-640*scale;
   const y=(h-686*scale)*.5;
   c.save();
   c.globalCompositeOperation='screen';c.globalAlpha=.66+p*.31;
-  c.drawImage(plate.canvas,x,y,1280*scale,686*scale);
+  c.drawImage(sculpture,x,y,1280*scale,686*scale);
+  c.restore();
   // Ink dots are sampled from this frame, so shadows in a portrait or a
   // live source become a moving second plate over the sculpture.
   const n=8+round(3*a.bass);
@@ -137,15 +181,32 @@ function expose(c:C,lamp:boolean,b:number,a:RenderInput,p:number){
   const cols=Math.ceil(w/n),rows=Math.ceil(h/n);
   grid.drawImage(c.canvas,0,0,cols,rows);
   const rgb=grid.getImageData(0,0,cols,rows).data;
-  c.globalCompositeOperation='source-over';c.globalAlpha=.56+.22*p;
-  c.fillStyle=lamp?'#20072e':'#0c1539';c.beginPath();
+  // Thousands of arcs in one path stall WebKit. Blend each dot into the
+  // opaque print, with a one-pixel antialiased rim at its original radius.
+  const print=c.getImageData(0,0,w,h),pixels=print.data;
+  const red=lamp?32:12,green=lamp?7:21,blue=lamp?46:57,opacity=.56+.22*p;
   for(let j=0;j<rows;j++)for(let k=0;k<cols;k++){
     const idx=(j*cols+k)*4,light=(rgb[idx]!+2*rgb[idx+1]!+rgb[idx+2]!)/1020;
     const xx=(k+.25+.5*(j%2))*n,yy=(j+.5)*n;
     const r=(1-light)*n*(.32+.16*cos(xx*.012+yy*.016-b*PI/2));
-    if(r>.36){c.moveTo(xx+r,yy);c.arc(xx,yy,r,0,PI*2)}
+    if(r<=.36)continue;
+    const left=max(0,floor(xx-r)),right=min(w,Math.ceil(xx+r));
+    const top=max(0,floor(yy-r)),bottom=min(h,Math.ceil(yy+r));
+    for(let row=top;row<bottom;row++){
+      const dy=yy-row-.5;
+      let at=(row*w+left)*4;
+      for(let col=left;col<right;col++,at+=4){
+        const dx=xx-col-.5;
+        const coverage=r+.5-Math.sqrt(dx*dx+dy*dy);
+        if(coverage<=0)continue;
+        const alpha=opacity*min(1,coverage);
+        pixels[at]=pixels[at]!+alpha*(red-pixels[at]!);
+        pixels[at+1]=pixels[at+1]!+alpha*(green-pixels[at+1]!);
+        pixels[at+2]=pixels[at+2]!+alpha*(blue-pixels[at+2]!);
+      }
+    }
   }
-  c.fill();c.restore();
+  c.putImageData(print,0,0);
 }
 function histogram(c:C,photo:HTMLCanvasElement){
   probe??=sheet(97,60);probe.drawImage(photo,0,0,97,60);
@@ -198,16 +259,19 @@ function navigator(c:C,photo:Photo,name:string,i:number,p:number){
   text(c,String(round(100*p)),205,278,11,white,'right');
   text(c,'▸    Favorites',16,303);text(c,'▸    Adaptive: Portrait',16,324);
   text(c,'▾    User Presets',16,345,12,white);
-  looks.forEach((title,j)=>{
+  const list=i<8?looks:exposureLooks;
+  const selected=i<8?i:i-8;
+  const start=Math.max(0,selected-7);
+  list.slice(start,start+8).forEach((title,j)=>{
     const y=363+16*j;
-    if(i===j)box(c,4,y-8,215,16,'#5a5a5d');
-    text(c,'0'+(j+1)+'   '+title,41,y,11.5,i===j?white:light);
-    if(i===j)text(c,'★',204,y,11,'#dedede','right');
+    if(selected===j+start)box(c,4,y-8,215,16,'#5a5a5d');
+    text(c,String(start+j+1).padStart(2,'0')+'   '+title,41,y,11.5,selected===j+start?white:light);
+    if(selected===j+start)text(c,'★',204,y,11,'#dedede','right');
   });
   header(c,0,223,484,'Snapshots',false);
   header(c,0,223,512,'History');
   box(c,4,545,215,21,'#535356');
-  text(c,'Preset: '+looks[i]!,16,556,11.5,white);
+  text(c,'Preset: '+list[selected]!,16,556,11.5,white);
   text(c,'Update Settings',16,578);text(c,round(100*p)+'%',202,578,11,light,'right');
   text(c,'Import',16,601);text(c,name.length>14?'…'+name.slice(-13):name,208,601,10.5,light,'right');
   header(c,0,223,618,'Collections',false);
@@ -247,8 +311,8 @@ function controls(c:C,i:number,p:number,b:number,photo:HTMLCanvasElement,hasInpu
   tool(c,'M-8 7L-5 2L4 -7L8 -3L-1 6ZM1 -7L9 1',1569,334);
   const values=[i===5?p:i===1?.42-.33*p:.51,i===1?.63+.35*p:.51,i===0?p:.52,
     i===2?.5+p*.45:.6,.58-.14*p,.37+.16*p,i===4?.2+.31*p:.48,.62-.21*p,
-    i===3?p:(.46+.09*cos(b*PI/2)),[.13,.61,0,.77,.8,.65,.44,.55][i]!];
-  const active=[2,1,3,8,6,0,4,5][i]!;
+    i===3?p:(.46+.09*cos(b*PI/2)),[.13,.61,0,.77,.8,.65,.44,.55][i]??p];
+  const active=[2,1,3,8,6,0,4,5][i]??9;
   let knob=0;
   const names=['Temp','Tint','Exposure','Contrast','Highlights','Shadows','Whites','Blacks','Clarity','Saturation'];
   const rows=[355,373,414,432,450,468,486,504,545,563];
@@ -300,7 +364,7 @@ function film(c:C,photo:HTMLCanvasElement,developed:HTMLCanvasElement,name:strin
     curves(k,p,b);develop(mini,k,b,p);
   }
   for(let j=0;j<12;j++){
-    const x=12+j*132,on=j===i+3;
+    const x=12+j*132,on=j===(i<8?i+3:i-7);
     box(c,x,761,130,118,on?'#d7d7d7':'#4d4d50');
     box(c,x+6,775,118,79,'#191919');
     if(on)fit(c,developed,x+7,776,116,77);
@@ -310,12 +374,13 @@ function film(c:C,photo:HTMLCanvasElement,developed:HTMLCanvasElement,name:strin
     label(c,j%4?'★★★':'★★★★★',x+10,867,11,on?black:light);
     box(c,x+109,862,9,9,['#ef474a','#5d9eff','#85ca72','#ffc328'][j%4]!);
   }
-  box(c,14,887,1570,5,body,2);box(c,14+126*i,887,682,5,'#8d8d91',2);
+  box(c,14,887,1570,5,body,2);box(c,14+(i<8?126*i:98*(i-8)),887,682,5,'#8d8d91',2);
 }
-export function drawLightroomFile(c:C,i:number,b:number,a:RenderInput):void{
-  b=(b%16+16)%16;
-  const p=intensity(i,b,a),photo=getPhoto(i,b,p),[w,h]=dimensions(photo);
-  const name=i===5?'OKACHI_DOMINO_CLUB_0303.jpg':photo===input?fileName:'桃の節句_富士と湖.jpg';
+function developFrame(i:number,b:number,a:RenderInput,p:number){
+  // Submit the 3D pass before the CPU develops the negative.
+  if(i===6||i===7)drawSculpture(plate??=sheet(1280,686,false),i===7,b,a);
+  const {photo,hasInput}=getPhoto(i,b,p),[w,h]=dimensions(photo);
+  const name=hasInput?fileName:i===5?'OKACHI_DOMINO_CLUB_0303.jpg':'桃の節句_富士と湖.jpg';
   const s=min(1030/w,595/h),dw=max(1,round(w*s)),dh=max(1,round(h*s));
   if(!source||source.canvas.width!==dw||source.canvas.height!==dh)source=sheet(dw,dh);
   source.fillStyle='#171719';source.fillRect(0,0,dw,dh);source.drawImage(photo,0,0,dw,dh);
@@ -323,11 +388,23 @@ export function drawLightroomFile(c:C,i:number,b:number,a:RenderInput):void{
   if(!proof||proof.canvas.width!==pw||proof.canvas.height!==ph)proof=sheet(pw,ph);
   proof.drawImage(source.canvas,0,0,pw,ph);
   curves(i,p,b);develop(source,i,b,p);
-  if(i>=6)expose(source,i===7,b,a,p);
+  if((i===6||i===7)&&plate)expose(source,plate.canvas,i===7,b,a,p);
+  const print=i>=8?exposeEdition(source,i-8,b,a):i===1?reflection(source.canvas,b,a):source.canvas;
+  return {print,preview:proof.canvas,name,hasInput};
+}
+export function drawLightroomFile(c:C,i:number,b:number,a:RenderInput):void{
+  if(i<8)b=(b%16+16)%16;
+  const p=intensity(i,b,a);
+  // Keep the last developed image and its proof, before the live FX pass.
+  // A video element keeps changing even if its reference remains the same.
+  if(!paused||!displayed)displayed=developFrame(i,b,a,p);
+  else curves(i,p,b); // film() also uses the shared LUT for the thumbnails.
+  const {print,preview,name,hasInput}=displayed;
+  const {width:dw,height:dh}=print;
   c.save();
   box(c,0,0,1600,900,black);box(c,223,50,1063,630,'#252527');
   const x=round(754-dw/2),y=round(365-dh/2);
-  c.drawImage(source.canvas,x,y);
+  c.drawImage(print,x,y);
   applyArtwork(c,x,y,dw,dh);
   mark(c,11,32,25,26);
   const modules=['Library','Develop','Map','Book','Slideshow','Print','Web'];
@@ -345,7 +422,7 @@ export function drawLightroomFile(c:C,i:number,b:number,a:RenderInput):void{
   box(c,317,696,12,12,black,2);text(c,'Soft Proofing',338,702,12);
   text(c,'Fit    ▾',1101,702,12);box(c,1152,701,75,2,black);dot(c,1152+75*p,702,4,light);
   text(c,round(p*100)+'%',1269,702,12,white,'right');
-  navigator(c,proof.canvas,name,i,p);controls(c,i,p,b,source.canvas,photo===input);
-  film(c,proof.canvas,source.canvas,name,i,b,p);
+  navigator(c,preview,name,i,p);controls(c,i,p,b,print,hasInput);
+  film(c,preview,print,name,i,b,p);
   c.restore();
 }

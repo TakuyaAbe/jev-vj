@@ -2,8 +2,13 @@ import {mark} from './marks';
 // All coordinates are in the 1600 × 900 projection. The mock tools are drawn
 // straight to the canvas. They have no access to the viewer's OS or files.
 import { doll } from './portrait';
+import { shell } from './shell';
 
 type C = CanvasRenderingContext2D;
+interface TypeSettings {
+  font:string; style:string; size:number; leading:number; tracking:number; page:number;
+  zoom:number; kerning?:number; outline?:boolean;
+}
 export type App = 'raster' | 'vector' | 'layout';
 const charcoal = '#29292c', fg = '#eeeeee', muted = '#b8b8bc';
 const blue = '#77adfa';
@@ -85,7 +90,7 @@ const editor = {
   raster:{id:1, mode:'RGB/8',ext:'psd',menu:'File Edit Image Layer Type Select Filter View Plugins Window Help',
     tools:[14,13,7,14,6], icons:[14,25,13,15,2,16,30,6,23,8,7,10,24,3,4,0,5,11,12]},
   vector:{id:2, mode:'CMYK/Preview',ext:'ai',menu:'File Edit Object Type Select Effect View Window Help',
-    tools:[15,0,19,0,5], icons:[0,15,3,4,18,25,5,6,8,7,21,19,17,10,16,20,11,12]},
+    tools:[15,0,19,0,5,4], icons:[0,15,3,4,18,25,5,6,8,7,21,19,17,10,16,20,11,12]},
   layout:{id:3, mode:'High Quality Display',ext:'indd',menu:'File Edit Layout Type Object Table View Window Help',
     tools:[4,4,4,11,0],icons:[0,15,20,4,18,3,8,1,25,5,7,21,10,16,31,11,12]},
 };
@@ -137,8 +142,8 @@ function alignIcon(c:C,k:number,x:number,y:number) {
   const axis=(k%3-1)*8;
   box(c,axis,-9,1.25,18,text);box(c,axis*.5-4,-6,8.5,4,text);box(c,axis*.12-7,1,14,5,text);c.restore();
 }
-function menus(c:C,app:App,i:number,title?:string) {
-  const ed=editor[app], tool=ed.tools[i]??ed.tools[0]!;
+function menus(c:C,app:App) {
+  const ed=editor[app];
   box(c,0,0,1600,31,'#282829');
   ['#ff6159','#febc2f','#27c940'].forEach((color,k)=>dot(c,17+k*19,15,5.9,color));
   mark(c,ed.id,89,15,17);
@@ -149,20 +154,24 @@ function menus(c:C,app:App,i:number,title?:string) {
   ui(c,'Essentials',1412,16,11.5);tri(c,1482,16);
   box(c,1503,7,1,17,'#555');icon(c,12,1528,15,15);
   dot(c,1569,15,9,'#8296bf'); ui(c,'M',1569,16,10,'white',600,'center');
+}
+function options(c:C,app:App,tool:number,title?:string,latin?:TypeSettings) {
   box(c,0,32,1600,43,panel);
   icon(c,tool,24,53,19,fg);tri(c,43,54);
   box(c,58,40,1,26,hair);
-  if(app==='layout'){
-    ui(c,'T',76,54,15,fg,600);field(c,99,43,177,'Hiragino Mincho ProN');
-    field(c,282,43,96,title?'W3':'W6');
-    for(const [k,value] of [title?'13 Q':'66 Q',title?'23 H':'82 H','Metrics','100%'].entries()){
+  if(app==='layout'||latin){
+    ui(c,'T',76,54,15,fg,600);field(c,99,43,177,latin?.font??'Hiragino Mincho ProN');
+    field(c,282,43,96,latin?.style??(title?'W3':'W6'));
+    const values=latin?[latin.size+' pt',latin.leading+' pt',app==='layout'?'Metrics':'','100%']:
+      [title?'13 Q':'66 Q',title?'23 H':'82 H','Metrics','100%'];
+    for(const [k,value] of values.entries()){
       const x=397+114*k;
       ui(c,['T','↕','VA','↔'][k]!,x,54,12,fg); field(c,x+22,43,82,value);
     }
     box(c,863,41,1,24,hair);
     ui(c,'AA       Tᵀ       Tₜ       U        S',886,54,12,fg,550);
     field(c,1058,43,134,'[No Style]');
-    field(c,1204,43,108,'Japanese');
+    field(c,1204,43,108,latin?'English':'Japanese');
   } else if(app==='vector'){
     ui(c,tool===15?'Anchor Point':tool===19?'Blend':'Path',75,54);
     box(c,163,40,1,26,hair);
@@ -195,9 +204,12 @@ function menus(c:C,app:App,i:number,title?:string) {
   }
   button(c,1377,42,81,'Share');box(c,1480,41,1,24,hair);
   icon(c,17,1511,54,16);icon(c,20,1556,54,17);tri(c,1576,54);
+}
+function tabs(c:C,app:App,title?:string,latin?:TypeSettings) {
+  const ed=editor[app];
   box(c,51,76,1284,25,'#2c2c2d');
   const doc=(title??'ひなまつり_最終_修正_最終2_入稿用')+'.'+ed.ext+' @ 100% ('+ed.mode+') *';
-  ui(c,doc,79,89); const end=Math.ceil(c.measureText(doc).width)+100;
+  ui(c,doc,79,89); const end=latin?427:Math.ceil(c.measureText(doc).width)+100;
   box(c,51,76,end-51,25,'#505051');
   ui(c,'×',61,88,12);ui(c,doc,79,89,11.5,fg);
   ui(c,'×     桃の花_切り抜き.psd @ 66.7% (RGB/8)',end+10,89,11,muted);
@@ -224,7 +236,7 @@ function toolbar(c:C,app:App,i:number) {
   ui(c,'⇄',32,y+37,11,muted);box(c,8,y+61,7,7,'black');box(c,11,y+64,7,7,'white');
   rule(c,8,y+81,33);icon(c,20,24,y+104,16);
 }
-function rulers(c:C,app:App) {
+function rulers(c:C) {
   box(c,51,102,1269,14,graphite);box(c,51,116,21,744,graphite);
   for(let k=0;k<156;k++) {
     const n=k%10===0, len=n?10:k%5===0?6:3;
@@ -236,6 +248,9 @@ function rulers(c:C,app:App) {
       if(n){c.save();c.translate(57,119+8*k);c.rotate(1.57);ui(c,String(10*k),0,0,8.5,muted);c.restore()}
     }
   }
+  box(c,1320,102,15,758,charcoal);box(c,1323,290,9,319,'#616162',5);
+}
+function status(c:C,app:App) {
   box(c,50,862,1285,38,graphite);field(c,59,870,78,'100%');
   if(app==='raster')ui(c,'1920 px × 1080 px  (350 ppi)',155,881,11.5,muted);
   else {
@@ -243,7 +258,6 @@ function rulers(c:C,app:App) {
     if(app==='vector')ui(c,'Selection',391,881,11.5,muted);
   }
   box(c,620,874,690,12,charcoal,6);box(c,790,875,289,10,'#666669',5);
-  box(c,1320,102,15,758,charcoal);box(c,1323,290,9,319,'#616162',5);
 }
 function colors(c:C,vector:boolean) {
   header(c,77,vector?['Color','Color Guide']:['Color','Swatches','Gradients']);
@@ -273,22 +287,23 @@ function colors(c:C,vector:boolean) {
     const u=j*23;box(c,1350+j*20,317,18,18,'rgb('+u+','+u+','+u+')');
   }
 }
-function character(c:C,book:boolean) {
+function character(c:C,book:boolean,latin?:TypeSettings) {
   header(c,77,['Character','Paragraph','Glyphs']);
-  field(c,1350,119,237,'Hiragino Mincho ProN');
-  field(c,1350,147,237,book?'W3':'W6');
+  field(c,1350,119,237,latin?.font??'Hiragino Mincho ProN');
+  field(c,1350,147,237,latin?.style??(book?'W3':'W6'));
   for(const [j,name] of ['T','↕','VA','VA','↨','↔','A↑','∠'].entries()){
     const x=1352+123*(j%2),y=184+31*Math.floor(j/2);
     ui(c,name,x,y+11,12,fg,500);
-    field(c,x+25,y,87,[book?'13 Q':'66 Q',book?'23 H':'82 H','Metrics','','100%','100%','0 pt','0°'][j]!);
+    field(c,x+25,y,87,[latin?latin.size+' pt':book?'13 Q':'66 Q',latin?latin.leading+' pt':book?'23 H':'82 H',latin?.kerning==null?'Metrics':'','','100%','100%','0 pt','0°'][j]!);
   }
-  rule(c,1348,310,241); ui(c,'Language',1350,332,11.5,muted); field(c,1424,321,162,'Japanese');
-  check(c,1351,360,'Vertical Type',true);check(c,1475,360,'Kinsoku',true);
+  rule(c,1348,310,241); ui(c,'Language',1350,332,11.5,muted); field(c,1424,321,162,latin?'English: UK':'Japanese');
+  if(latin?.kerning!=null)return;
+  check(c,1351,360,latin?'Ligatures':'Vertical Type',true);check(c,1475,360,latin?'Hyphenate':'Kinsoku',!latin);
   header(c,380,['Pages','Layers','Links']);
   ui(c,'[None]',1354,424);ui(c,'A-Parent',1354,450);
   for(let j=0;j<3;j++) box(c,j===0?1567:1549+(j-1)*18,j?439:413,16,21,j?'#eeecea':'#b8b8ba');
   rule(c,1339,467,261);
-  ui(c,'10 Pages in 5 Spreads',1350,840,11,muted);
+  ui(c,latin?'64 Pages in 33 Spreads':'10 Pages in 5 Spreads',1350,840,11,muted);
 }
 function layerControls(c:C){
   header(c,349,['Layers','Channels','Paths']);
@@ -299,13 +314,12 @@ function layerControls(c:C){
   ui(c,'Lock',1351,452,11);for(let j=0;j<4;j++)icon(c,[17,6,14,25][j]!,1391+j*21,452,13);
   ui(c,'Fill',1494,452,11);field(c,1519,441,68,'100%');
 }
-function staticDesk(c:C,app:App,i:number,title?:string) {
-  box(c,0,0,1600,900,'#202021');
-  menus(c,app,i,title);toolbar(c,app,i);rulers(c,app);
+function inspector(c:C,app:App,title?:string,latin?:TypeSettings) {
   box(c,1338,77,262,823,panel);
-  if(app==='layout')character(c,!!title);
+  if(app==='layout')character(c,!!title,latin);
   else{
-    colors(c,app==='vector');
+    if(latin)character(c,true,latin);
+    else colors(c,app==='vector');
     if(app==='raster')layerControls(c);
     else {
       header(c,349,['Align','Transform','Properties']);
@@ -321,19 +335,19 @@ function staticDesk(c:C,app:App,i:number,title?:string) {
     dot(c,1477,878,6.5,fg);box(c,1471,871,6,14,graphite);
   }
   for(let k=0;k<3;k++)icon(c,[27,29,28][k]!,1510+k*34,878,15);
-  c.clearRect(72,116,1248,744);
 }
-function pages(c:C,i:number,b:number,tracking:number,errors:number) {
+function pages(c:C,i:number,b:number,tracking:number,errors:number,latin?:TypeSettings) {
   ui(c,String(tracking),1507,226);
-  const selected=i===0?3:1+Math.floor(b/1.6);
+  const start=latin?32:1, selected=latin?latin.page-start+1:i===0?3:1+Math.floor(b/1.6);
   for(let j=0;j<10;j++){
     const x=1429+(j%2)*41, y=480+Math.floor(j/2)*70, active=selected===j+1;
     box(c,x-2,y-2,43,51,active?blue:hair);
     box(c,x,y,39,47,active?'#e2efff':'#efede9');
-    for(let k=0;k<7;k++)box(c,x+6+4.45*k,y+6+(k%3===0?2:0),1,k===0?14+(j*13)%15:32,'#737175');
+    if(latin)for(let k=0;k<11;k++)box(c,x+5,y+7+3*k,k===10?18:29,1,'#737175');
+    else for(let k=0;k<7;k++)box(c,x+6+4.45*k,y+6+(k%3===0?2:0),1,k===0?14+(j*13)%15:32,'#737175');
     if(j%2===0) {
       if(selected===j+1||selected===j+2)box(c,1447,y+51,44,15,'#27558a');
-      ui(c,(j+1)+'–'+(j+2),1469,y+59,10.5,fg,400,'center');
+      ui(c,(j+start)+'–'+(j+start+1),1469,y+59,10.5,fg,400,'center');
     }
   }
   dot(c,390,881,5.4,errors?'#f04449':'#67c944');
@@ -412,18 +426,48 @@ function alignment(c:C,i:number,b:number) {
   rule(c,1352,801,234);ui(c,'Precision',1352,828);field(c,1420,818,90,'0.028 pt');
 }
 
-let shell:HTMLCanvasElement|undefined;
-let key='';
-export function desk(c:C,app:App,i:number,b:number,copies:number,tracking:number,errors:number,title?:string) {
-  const fileKey=app+i+(title??'');
-  if(!shell||key!==fileKey){
-    shell??=document.createElement('canvas');
-    shell.width=2400;shell.height=1350;
-    const g=shell.getContext('2d')!;
-    g.scale(1.5,1.5);staticDesk(g,app,i,title);key=fileKey;
+function staticDesk(){
+  const {canvas,context,strip}=shell(1.5,'#202021');
+  rulers(context);
+  context.clearRect(72,116,1248,744);
+  const menu=strip(0,0,1600,32),settings=strip(0,32,1600,44);
+  const tools=strip(0,76,50,824),tab=strip(50,76,1286,26);
+  const panel=strip(1336,76,264,824),footer=strip(50,860,1286,40);
+  let active='';
+  return (app:App,i:number,title?:string,latin?:TypeSettings)=>{
+    const tool=editor[app].tools[latin?.outline?0:i]??editor[app].tools[0]!;
+    const mode=app+(latin?'Latin':app==='layout'&&title?'Book':'');
+    const file=mode+tool+(title??'');
+    if(active!==file){
+      menu(app,c=>menus(c,app));
+      settings(mode+tool,c=>options(c,app,tool,title,latin));
+      tools(app+tool,c=>toolbar(c,app,latin?.outline?0:i));
+      tab(app+(title??''),c=>tabs(c,app,title,latin));
+      panel(mode,c=>inspector(c,app,title,latin));
+      footer(app,c=>status(c,app));
+      active=file;
+    }
+    return canvas;
+  };
+}
+let chrome:ReturnType<typeof staticDesk>|undefined;
+export function desk(c:C,app:App,i:number,b:number,copies:number,tracking:number,errors:number,title?:string,latin?:TypeSettings) {
+  c.drawImage((chrome??=staticDesk())(app,i,title,latin),0,0,1600,900);
+  if(latin){
+    const mode=latin.outline?'CMYK/Outline':editor[app].mode;
+    box(c,77,77,341,23,'#505051');
+    ui(c,title+'.'+editor[app].ext+' @ '+latin.zoom+'% ('+mode+') *',79,89,11.5,fg);
+    field(c,59,870,78,latin.zoom+'%');
+    field(c,192,870,70,String(latin.page));
+    if(latin.kerning!=null){
+      box(c,373,869,185,23,graphite);
+      ui(c,latin.outline?'Direct Selection':'Type',391,881,11.5,muted);
+      ui(c,String(latin.kerning),1384,226);
+      ui(c,String(latin.kerning),654,54);
+      ui(c,'0',1507,226);
+    }
   }
-  c.drawImage(shell,0,0,1600,900);
-  if(app==='layout')pages(c,i,b,tracking,errors);
+  if(app==='layout')pages(c,i,b,tracking,errors,latin);
   else if(app==='raster'){
     c.strokeStyle='#fff';c.lineWidth=1.3;c.beginPath();
     c.arc(1523+12*Math.sin(b*.77),140+6*Math.cos(b*2),5,0,Math.PI*2);c.stroke();

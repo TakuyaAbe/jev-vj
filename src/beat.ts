@@ -17,6 +17,11 @@ export class BeatTracker {
   private head = 0;
   private count = 0;
   private sinceEstimate = 0;
+  private lastSample: Pick<FrameFeatures,'t'|'flux'|'bassFlux'> | null = null;
+  private sampleOrigin = 0;
+  private sampleIndex = 0;
+  private attackPeak = 0;
+  private phaseHistory = 0;
 
   private period = 60 / 128;
   private beatRef = 0;
@@ -35,6 +40,9 @@ export class BeatTracker {
   onBar: ((info: BeatInfo) => void) | null = null;
 
   reset(): void {
+    this.lastSample = null;
+    this.attackPeak = 0;
+    this.phaseHistory = 0;
     this.env.fill(0);
     this.bassEnv.fill(0);
     this.head = 0;
@@ -43,6 +51,8 @@ export class BeatTracker {
     this.bpm = 0;
     this.confidence = 0;
     this.locked = false;
+    this.beatRef = this.downbeatRef = 0;
+    this.lastPulseT = -1;
     this.lastBeatIndex = -1;
     this.barCounter = 0;
     this.lastBeatInBar = -1;
@@ -50,13 +60,37 @@ export class BeatTracker {
     this.pendingVotes = 0;
   }
 
-  push(f: FrameFeatures): void {
+  // Web Audio reads run on the UI thread. For example, WebKit may deliver
+  // a 20 ms interval every 24 ms. Interpolate the two attack envelopes onto
+  // the detector clock. Hardware meters already count samples at 50 Hz.
+  pushTimed(f: Pick<FrameFeatures,'t'|'flux'|'bassFlux'>): void {
+    const prev = this.lastSample;
+    if (prev && f.t === prev.t) return;
+    if (!prev || f.t < prev.t || f.t - prev.t > .35) {
+      if (prev) this.reset();
+      this.lastSample = f;
+      this.sampleOrigin = f.t;
+      this.sampleIndex = 1;
+      this.push(f);
+      return;
+    }
+    this.lastSample = f;
+    while (this.sampleOrigin + this.sampleIndex / RATE <= f.t + 1e-8) {
+      const t = this.sampleOrigin + this.sampleIndex++ / RATE;
+      const w = (t - prev.t) / (f.t - prev.t);
+      this.push({t, flux: prev.flux + (f.flux - prev.flux) * w,
+        bassFlux: prev.bassFlux + (f.bassFlux - prev.bassFlux) * w});
+    }
+  }
+
+  push(f: Pick<FrameFeatures,'t'|'flux'|'bassFlux'>): void {
     // kick-weighted onset envelope: quarter-note kicks dominate 8th-note hats
     this.env[this.head] = f.flux + 2.5 * f.bassFlux;
     this.bassEnv[this.head] = f.bassFlux;
     this.times[this.head] = f.t;
     this.head = (this.head + 1) % RING;
     if (this.count < RING) this.count++;
+    this.phaseHistory = Math.min(this.phaseHistory + 1, RATE * 6);
     this.sinceEstimate++;
     if (this.count >= RATE * 4 && this.sinceEstimate >= RATE / 2) {
       this.sinceEstimate = 0;
@@ -93,7 +127,12 @@ export class BeatTracker {
     const ac = new Float32Array(maxLag * 2 + 2);
     let ac0 = 0;
     for (let i = 0; i < N; i++) ac0 += x[i]! * x[i]!;
-    if (ac0 <= 0) return;
+    if (ac0 <= 0) {
+      this.confidence = 0;
+      this.locked = false;
+      this.phaseHistory = 0;
+      return;
+    }
     for (let lag = minLag; lag <= maxLag * 2 + 1 && lag < N; lag++) {
       let s = 0;
       for (let i = lag; i < N; i++) s += x[i]! * x[i - lag]!;
@@ -130,6 +169,22 @@ export class BeatTracker {
     const newBpm = 60 / newPeriod;
     const conf = Math.max(0, Math.min(1, c / ac0));
 
+    if (this.lastSample) {
+      // Keep time through a bass dropout. Otherwise a perfectly periodic
+      // offbeat hat can win the comb once the last kick leaves the window.
+      let recent = 0;
+      for (let i = 0; i < RATE * 2; i++) recent = Math.max(recent, this.at(this.bassEnv, i));
+      this.attackPeak = Math.max(recent, this.attackPeak * .965);
+      // Require a drop of about 18 dB so a quieter bass line still tracks.
+      if (this.beatRef && recent < .12 * this.attackPeak) {
+        this.locked = false;
+        this.confidence = 0;
+        // Don't let the hats from the break outvote the returning kick.
+        this.phaseHistory = 0;
+        return;
+      }
+    }
+
     if (this.bpm > 0 && Math.abs(newBpm - this.bpm) / this.bpm < 0.04) {
       this.bpm = 0.7 * this.bpm + 0.3 * newBpm;
     } else {
@@ -141,7 +196,7 @@ export class BeatTracker {
 
     // beat phase: comb over the recent envelope, newest weighted highest
     const P = this.period * RATE;
-    const combLen = Math.min(N, RATE * 6);
+    const combLen = this.phaseHistory;
     let bestOff = 0;
     let bestSum = -Infinity;
     for (let off = 0; off < P; off++) {
@@ -150,8 +205,20 @@ export class BeatTracker {
       for (let k = 0; ; k++) {
         const idx = Math.round(off + k * P);
         if (idx >= combLen) break;
-        s += w * (this.at(this.env, idx) + 0.5 * (this.at(this.env, Math.max(0, idx - 1)) + this.at(this.env, idx + 1)));
+        const left = Math.max(0, idx - 1);
+        s += w * (this.at(this.env, idx) + 0.5 * (this.at(this.env, left) + this.at(this.env, idx + 1)));
+        // Broadband FFT flux includes many more high bins than bass bins.
+        if (this.lastSample) {
+          s += 6 * w * (this.at(this.bassEnv, idx) + 0.5 * (this.at(this.bassEnv, left) + this.at(this.bassEnv, idx + 1)));
+        }
         w *= 0.93;
+      }
+      // When hats keep playing through a break, favour the previous phase.
+      // A strong new kick can still move the grid.
+      if (this.lastSample && this.beatRef) {
+        const d = (this.timeAt(off) - this.beatRef) / this.period;
+        const shift = Math.abs(d - Math.round(d));
+        s *= 1 + 1.5 * Math.max(0, 1 - shift / .18);
       }
       if (s > bestSum) {
         bestSum = s;

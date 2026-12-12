@@ -30,6 +30,9 @@ let source:'none'|'native'|'browser'|'demo'|'file'='none';
 let loading=false, pending:AbortController|undefined;
 let connectedAt=-1;
 const device=get<HTMLSelectElement>('device');
+const seek=get<HTMLInputElement>('seek'),scrub=get('scrub');
+let dragging=false;
+const clock=(seconds:number)=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
 const meters=document.querySelectorAll<HTMLElement>('#meter i');
 const now=()=>performance.now()/1000;
 
@@ -37,23 +40,30 @@ function meter(f:FrameFeatures) {
   const t=now();
   last=t;
   if(f.onset) onset=t;
-  tracker.push({...f,t});
+  if(source==='native') tracker.push({...f,t});
+  else tracker.pushTimed({t,flux:f.flux,bassFlux:f.bassFlux});
   level={energy:f.rawRms,bass:f.bass,sub:f.sub,mid:f.mid,high:f.high};
 }
 function hardware(frame:Levels) {
-  const rise=(key:keyof Levels)=>Math.max(0,frame[key]-previous[key]);
+  // InputMeter reports a 52 dB display range. Restore relative amplitude
+  // before measuring an attack. A small hat rising out of silence should
+  // not compete with the downbeat of a loud kick.
+  const amplitude=(value:number)=>10**((value-1)*52/20);
+  const rise=(key:keyof Levels)=>Math.max(0,amplitude(frame[key])-amplitude(previous[key]));
   const bassFlux=rise('bass')+rise('sub'), flux=bassFlux+rise('mid')+rise('high');
   meter({...frame,t:now(),rms:frame.energy,rawRms:frame.energy,centroid:0,lowmid:frame.mid,flux,bassFlux,
-    onset:flux>.18&&now()-onset>.09,wave,spectrum});
+    onset:flux>.095&&now()-onset>.09,wave,spectrum});
   previous=frame;
 }
 function buttons() {
+  if(source!=='file'){scrub.hidden=true;dragging=false}
   get('mute').disabled=source!=='file'&&source!=='demo';
   get('stop').disabled=source==='none'&&!loading;
   get('start').disabled=loading||!!device.selectedOptions[0]?.disabled;
   device.disabled=loading;
   get('refresh').disabled=loading;
   get('open').disabled=loading;
+  get('tabAudio').disabled=loading;
   get('demo').disabled=loading;
   get('start').classList.toggle('on',source==='browser'||source==='native');
   get('demo').classList.toggle('on',source==='demo');
@@ -95,7 +105,7 @@ window.macvjInput=(type,value)=>{
   if(type==='error'){ stop(); notice(String(value)); }
 };
 
-async function start(kind:'input'|'demo'|'file',file?:File) {
+async function start(kind:'input'|'demo'|'file'|'tab',file?:File) {
   if(loading||kind==='input'&&device.selectedOptions[0]?.disabled) return;
   stop(); notice(''); loading=true;
   status('Connecting…');
@@ -108,6 +118,13 @@ async function start(kind:'input'|'demo'|'file',file?:File) {
   try {
     const a=engine??=new AudioEngine();
     a.onFrame=meter; a.onEnded=stop;
+    if(kind==='tab'){
+      await a.startSystemAudio(signal,true);
+      if(signal.aborted)return;
+      connectedAt=now();
+      source='browser';status('Shared Audio');
+      return;
+    }
     await a.resume();
     if(signal.aborted) return;
     if(kind==='input'){
@@ -121,19 +138,28 @@ async function start(kind:'input'|'demo'|'file',file?:File) {
       if(signal.aborted) return;
       source=kind; status('Demo');
     } else if(file){
-      await a.playFile(file,signal);
+      await a.streamFile(file,signal);
       if(signal.aborted) return;
       source=kind; status(file.name);
     }
   } catch(e) {
     if(!signal.aborted){
-      stop(); notice('Audio failed. Check permission or format. '+String(e));
+      stop(); notice(kind==='tab'?'Choose the music tab and enable Share tab audio.':'Audio failed. Check permission or format. '+String(e));
     }
   } finally {if(!signal.aborted){pending=undefined; loading=false; buttons()}}
 }
 export function setupSound() {
   device.onchange=()=>{device.blur(); buttons()};
   const file=get<HTMLInputElement>('file');
+  seek.oninput=()=>{dragging=true;get('atTime').textContent=clock(seek.valueAsNumber)};
+  seek.onchange=()=>{
+    dragging=false;
+    if(source!=='file'||!engine)return;
+    tracker.reset();last=onset=-1;
+    void engine.seek(seek.valueAsNumber);
+    seek.blur();
+  };
+  seek.onpointercancel=()=>{dragging=false};
   get('listen').onclick=()=>{
     const el=get('sources'); el.hidden=!el.hidden;
     get('listen').classList.toggle('on',!el.hidden);
@@ -142,6 +168,9 @@ export function setupSound() {
   get('refresh').onclick=()=>void refresh();
   get('start').onclick=()=>void start('input');
   get('demo').onclick=()=>void start('demo');
+  const share=get('tabAudio');
+  share.hidden=!!native?.audioInput||typeof navigator.mediaDevices?.getDisplayMedia!=='function';
+  share.onclick=()=>void start('tab');
   get('open').onclick=()=>{document.body.dataset.picker='audio';file.click()};
   file.onchange=()=>{
     const f=file.files?.[0];file.value='';
@@ -164,6 +193,15 @@ export function setupSound() {
 }
 
 export function readSound(t:number) {
+  if(source==='file'&&engine?.duration){
+    scrub.hidden=get('sources').hidden;
+    if(!scrub.hidden&&!dragging){
+      seek.max=String(engine.duration);
+      seek.valueAsNumber=engine.position();
+      get('atTime').textContent=clock(engine.position());
+      get('endTime').textContent=clock(engine.duration);
+    }
+  }
   if(connectedAt>=0&&t-Math.max(connectedAt,last)>3){
     stop(); notice('No audio signal. Reconnect the device and restart input.');
   }

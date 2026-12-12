@@ -1,8 +1,8 @@
 import type { RenderInput } from '../../types';
-import {home,finderBar} from './desktop';
+import {home,finderBar,finderBarHeight} from './desktop';
 import {nocturne} from './nocturne';
 import {drawSculpture} from './blender';
-import corridor from '../spring/bonbori.scene';
+import {createBonbori} from '../spring/bonbori.scene';
 import {floating} from './floating';
 import { applyArtwork } from './artwork';
 import { type C, box, cursor, dot, ellipse, fade, fill, gothic, ink, label, line, mincho, paper, points, ramp, TAU, type } from './print-tools';
@@ -23,12 +23,13 @@ const span=(b:number,s=2,m=6,e=12,h=16)=>ramp(b,s,m)-ramp(b,e,h);
 function ring(c:C,x:number,y:number,r:number,col:string,w:number){
   c.beginPath();c.arc(x,y,r,0,TAU);c.lineWidth=w;c.strokeStyle=col;c.stroke();
 }
-function frame(c:C,title:string,p:number,night=false){
+export function frame(c:C,title:string,p:number,night=false){
   c.translate(800,429-22*p);c.scale(1+.48*p,1+.48*p);c.translate(-600,-355);
+  const top=60-finderBarHeight;
   c.save();c.shadowColor='#14103277';c.shadowOffsetY=22;c.shadowBlur=56;
-  box(c,0,0,1200,710,night?'#201f2bea':'#fbfaff',20);c.restore();
-  c.beginPath();c.roundRect(0,0,1200,710,20);c.clip();
-  finderBar(c,title,night);
+  box(c,0,top,1200,710-top,night?'#201f2bea':'#fbfaff',14);c.restore();
+  c.beginPath();c.roundRect(0,top,1200,710-top,14);c.clip();
+  c.save();c.translate(0,top);finderBar(c,title,night);c.restore();
   box(c,0,59,1200,1,night?'#ffffff26':'#dedde8');
   c.beginPath();c.rect(0,60,1200,650);c.clip();
 }
@@ -196,7 +197,7 @@ function drop(c:C,b:number,a:RenderInput){
 
 function columns(c:C,b:number,a:RenderInput){
   const p=span(b,2,7,12,16),q=beat(b,a),u=span(b,4,8,11,15);
-  frame(c,'卒業制作　›　出力　›　分版　›　短冊',p);
+  frame(c,'卒業制作　›　出力　›　分版　›　短冊',p,true);
   box(c,0,60,1200,650,blue);
   dot(c,600,389,220+q*35,red);
   type(c,'雛',368,174,464,412,paper,mincho);
@@ -206,23 +207,24 @@ function columns(c:C,b:number,a:RenderInput){
   for(let j=0;j<24;j++){
     const group=floor(j/6);
     const t=j*PI/8+b*PI/2;
-    const w=50*(1-p*(.5+(.37-.32*u)*sin(t)+u*.48));
+    const reveal=.46+(.36-.32*u)*sin(t)+u*.49+.19*a.bass*(1-u);
+    const w=50*(1-p*Math.min(1,reveal));
     if(w<1)continue;
     const x=j*50+(50-w)/2;
     c.save();c.beginPath();c.rect(x,60,w+.3,650);c.clip();
     c.translate(group*300,0);
-    const y=p*sin(t)*121;
-    box(c,0,60,300,650,j%2&&u>.2?'#d1e4ff':'#fafbff');
-    box(c,299,60,1,650,'#c3c1cb');
+    const y=p*sin(t)*(101+57*a.mid);
+    box(c,0,60,300,650,j%2&&u>.2?'#39466a':'#232432');
+    box(c,299,60,1,650,'#5f6173');
     for(let k=-3;k<20;k++){
       const top=83+k*40+y;
       if(top<40||top>730)continue;
       const selected=(k+16)%16===(group*2+floor(b))%16;
-      if(selected)box(c,8,top-18,284,36,group===3?'#007aff':'#d6dbec',6);
+      if(selected)box(c,8,top-18,284,36,group===3?'#176ae3':'#494e68',6);
       box(c,22,top-11,13,7,'#198bff',2);
       box(c,22,top-8,27,18,'#40baff',3);
-      if(j%6===0||j%6===5)label(c,'›',273,top,25,black);
-      if(j%6>0&&j%6<4)label(c,titles[(k+group*3+16)%16]!,63,top,14,selected&&group===3?'white':black);
+      if(j%6===5)label(c,'›',273,top,25,'#bfc2d8');
+      if(j%6>0&&j%6<4)label(c,titles[(k+group*3+16)%16]!,63,top,14,selected?'white':'#e1e6fc');
     }
     c.restore();
   }
@@ -230,6 +232,7 @@ function columns(c:C,b:number,a:RenderInput){
 }
 
 const pieces=[quick,tags,drop,columns];
+const corridor=createBonbori(true);
 // The fallback is per scene. An unavailable model must not silence the other film.
 const unavailable=new Set<number>();
 function viewer(c:C,i:number,b:number,a:RenderInput){
@@ -241,7 +244,8 @@ function viewer(c:C,i:number,b:number,a:RenderInput){
     if(!unavailable.has(i)){
       c.save();
       try{
-        if(lamp)corridor.render(c,{...a,w:1200,h:650,palette:{bg:'#060311',a:'#ed0d36',b:'#2f178a',c:'#ffdab5'}});
+        if(lamp)corridor.render(c,{...a,w:1200,h:650,beat:floor(b),beatPhase:b%1,barPhase:b%4/4,
+          palette:{bg:'#060311',a:'#ed0d36',b:'#2f178a',c:'#ffdab5'}});
         else floating(c,b,a);
       }catch(e){unavailable.add(i);console.warn('3D preview unavailable',e)}
       finally{c.restore()}

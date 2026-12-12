@@ -45,7 +45,7 @@ function woodblock() {
   return new THREE.CanvasTexture(c);
 }
 
-export default defineThreeScene({
+export const createBonbori = (loop = false) => defineThreeScene({
   id: 'bonbori',
   name: '雪洞回廊',
   group: 'hina',
@@ -91,7 +91,7 @@ export default defineThreeScene({
         return .74+uIntensity*(.35+.82*wave)+.68*pulse+.17*uHigh;
       }
     `;
-    const rows = 12, sides = 8, spacing = 3.65;
+    const rows = 12, sides = 8, spacing = 3.65, twist = .174;
     const lamps = new THREE.InstancedMesh(mergeGeometries(parts),new THREE.ShaderMaterial({
       uniforms: shared, side: THREE.DoubleSide,
       vertexShader: `
@@ -190,24 +190,36 @@ export default defineThreeScene({
     const m = new THREE.Matrix4();
     let progress = 0, spin = 0;
     return {
-      update({ dt, t, intensity, bass, beatPulse, bpm }) {
-        pulse.value += (intensity*(.75*beatPulse+.47*bass)-pulse.value)*(1-Math.exp(-12*dt));
-        progress += dt*(bpm>60 ? bpm/60 : 2)*(.14+.52*intensity+.33*pulse.value);
-        spin += dt*(.036+.15*intensity);
+      update({ dt, t, intensity, bass, beatPulse, bpm, beat, beatPhase }) {
+        const hit = intensity*(.75*beatPulse+.47*bass);
+        const phase = ((beat+beatPhase)%16)/16;
+        if (loop) {
+          // A seekable preview travels twelve rows in sixteen beats. Compensate
+          // their twist with a half-turn, keeping the alternating inks aligned.
+          pulse.value = hit;
+          progress = phase*12 + (.046+.067*bass)*Math.sin(beatPhase*2*Math.PI);
+          spin = phase*(Math.PI-12*twist);
+        } else {
+          pulse.value += (hit-pulse.value)*(1-Math.exp(-12*dt));
+          progress += dt*(bpm>60 ? bpm/60 : 2)*(.14+.52*intensity+.33*pulse.value);
+          spin += dt*(.036+.15*intensity);
+        }
         for (let i=0; i<rows; i++) {
           const row = Math.floor(progress)+i;
           const z = (progress-row)*spacing;
           for (let j=0; j<sides; j++) {
-            const a = spin + row*.174 + j*Math.PI/4;
+            const a = spin + row*twist + j*Math.PI/4;
             m.makeRotationZ(a).setPosition(2.1*Math.sin(a),-2.1*Math.cos(a),z);
             lamps.setMatrixAt(i*sides+j,m);
           }
         }
         lamps.instanceMatrix.needsUpdate = true;
-        camera.position.set(.32*Math.cos(.33*t),.28*Math.sin(.45*t),0);
+        camera.position.set(.32*Math.cos(loop?phase*2*Math.PI:.33*t),.28*Math.sin(loop?phase*2*Math.PI:.45*t),0);
         camera.lookAt(0,0,-21);
       },
       reset() { progress = spin = pulse.value = 0; },
     };
   },
 });
+
+export default createBonbori();

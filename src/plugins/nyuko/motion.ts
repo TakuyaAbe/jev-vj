@@ -36,6 +36,7 @@ export interface Composition {
   name:string;
   tracks:string[];
   swatch:string;
+  length?:number;
 }
 const toolbar=[
   'M3 1L4 18L8 13L12 20L15 18L11 11L18 10Z',
@@ -88,7 +89,7 @@ function chrome(c:C,i:number,file?:Composition) {
   txt('Active Camera   ⌄         1 View   ⌄       ▣      ⬡',1024,645);
   box(c,11,106,92,56,file?.swatch??'#ff968e');
   if(!file)doll(c,57,107,.086);
-  txt(name,114,115,white);txt('1920 × 1080  (1.00)',114,133);txt('0:00:07:12,  24.00 fps',114,150);
+  txt(name,114,115,white);txt('1920 × 1080  (1.00)',114,133);txt(time(file?.length??16)+',  24.00 fps',114,150);
   search(8,174,265);
   box(c,5,201,271,20,'#303033');txt('Name',26,211);txt('Type',177,211);txt('Size',243,211);
   const sources=file?[layers[0]!,layers[4]!,layers[5]!,layers[6]!]:['女雛.psd','扇子.ai','背景.ai','Red Solid 1'];
@@ -141,7 +142,7 @@ function chrome(c:C,i:number,file?:Composition) {
   for(let j=0;j<65;j++){
     const x=start+j*width/64;
     box(c,x,723-(j%4?6:11),1,j%4?6:182,'#51515a');
-    if(j%4===0&&j<64)txt(time(j*.25).slice(5),x+3,708,dim,10.5);
+    if(j%4===0&&j<64)txt(time(j*(file?.length??16)/64).slice(5),x+3,708,dim,10.5);
   }
   layers.forEach((s,j)=>{
     const y=738+j*21;
@@ -175,23 +176,24 @@ function base(c:C,i:number,b:number,a:RenderInput,file?:Composition){
 }
 export function motionDesk(c:C,b:number,a:RenderInput,file:Composition,values:string[]) {
   base(c,0,b,a,file);
-  readout(c,b);
+  const position=16*b/(file.length??16);
+  readout(c,b,position);
   for(let j=0;j<3;j++){
     label(c,values[j]!,213,759+j*21,11.5,ice);
     for(let k=0;k<=(4<<j);k++){
       const beat=k*4/(1<<j);
-      key(c,start+width*beat/16,759+j*21,6,beat<=b?ice:'#dddddf');
+      key(c,start+width*beat/16,759+j*21,6,beat<=position?ice:'#dddddf');
     }
   }
-  head(c,b);
+  head(c,position);
 }
 function head(c:C,b:number,top=716,bottom=896){
   const x=start+width*b/16;
   box(c,x,top,2,bottom-top,ice);key(c,x,top,10,ice);
 }
-function readout(c:C,b:number){
+function readout(c:C,b:number,position=b){
   label(c,time(b),12,714,15,ice,480);
-  box(c,start,723,width*b/16,3,'#32dc7b');
+  box(c,start,723,width*position/16,3,'#32dc7b');
 }
 function xy(b:number) {
   return {x:464+316*cos(b*PI/4),y:261+137*sin(b*PI/2)};

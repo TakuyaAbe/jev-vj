@@ -96,27 +96,56 @@ function folder(c:C,x:number,y:number,w:number) {
   }
   c.drawImage(blueFolder,x-w/2,y-w*.42,w,w*.84);
 }
-export const files=['卒業制作_最終','女雛.psd','全員が編集中.fig','ほんとに最終.aep','入稿前夜.mov'];
+const menuHeight=26;
+const menus=[
+  {name:'Scene',x:123}, {name:'Audio',x:179},
+  {name:'View',x:230}, {name:'Help',x:276},
+] as const;
+const fileX=1536;
+const fileY=(i:number)=>73+i*100;
+const files=['卒業制作_最終','女雛.psd','全員が編集中.fig','ほんとに最終.aep','入稿前夜.mov'];
 function file(c:C,j:number,x:number,y:number) {
-  if(j===0) folder(c,x,y,74);
+  c.save(); c.translate(x,y); c.scale(.66,.66);
+  fileIcon(c,j); c.restore();
+}
+function fileIcon(c:C,j:number) {
+  if(j===0) folder(c,0,0,74);
   else {
-    card(c,x-29,y-35,58,70,5,white);
-    if(j===1) doll(c,x,y-31,.086);
+    box(c,-29,-35,58,70,white,5);
+    if(j===1) doll(c,0,-31,.086);
     else if(j===4){
-      box(c,x-26,y-27,52,54,ink,2); dot(c,x,y,20,'#f05261');
-      shape(c,'M'+(x-6)+' '+(y-11)+' l18 11 -18 11Z','white');
+      box(c,-26,-27,52,54,ink,2); dot(c,0,0,20,'#f05261');
+      shape(c,'M-6 -11 l18 11 -18 11Z','white');
     } else {
-      box(c,x-25,y-29,50,45,j===2?'#1a1a23':'#05034b',3);
-      mark(c,j===2?4:5,x,y-6,25);
-      label(c,j===2?'FIG':'AEP',x,y+25,12,ink,750,'center');
+      box(c,-25,-29,50,45,j===2?'#1a1a23':'#05034b',3);
+      mark(c,j===2?4:5,0,-6,25);
+      label(c,j===2?'FIG':'AEP',0,25,13,ink,750,'center');
     }
   }
 }
 export const apps=['Files','Pixels','Paths','Layout','Interface','Motion','Model','Print','Call','Type','Generate','Develop','MacVJ','Trash'];
-export const dockX=(i:number)=>246+i*84+(i>=12?16:0);
+const dockY=857, pitch=54, divider=12, iconSize=42;
+const dockWidth=(apps.length-1)*pitch+divider+68;
+const dockLeft=(1600-dockWidth)/2;
+const dockX=(i:number)=>dockLeft+34+i*pitch+(i>=12?divider:0);
+
+// Logical pixels in the 1600 × 900 program. Keep the pointer, animation
+// endpoints and the drawn controls on the same grid.
+export function desktopHit(x:number,y:number){
+  const hovered=y>=dockY-38&&y<=dockY+32?apps.findIndex((_,i)=>Math.abs(x-dockX(i))<pitch/2):-1;
+  const selected=files.findIndex((_,i)=>{
+    const dy=y-fileY(i);
+    return dy>=-29&&dy<=50&&Math.abs(x-fileX)<(dy>29?57:30);
+  });
+  const menu=y>=0&&y<menuHeight&&x>=0&&x<302
+    ? menus.find(({x:cx},i)=>x<(cx+(menus[i+1]?.x??330))/2)?.name
+    : undefined;
+  return {hovered,selected,menu};
+}
 function icon(c:C,j:number) {
   const base=['#143a5e','#062849','#47281c','#4c1731','#183930','#281d4f','#3c302b','#4a173a','#223828','#30302c','#521d23','#0c304a','#ed3342','#e5ebf5'][j]!;
-  card(c,-34,-34,68,68,16,base);
+  box(c,-34,-34,68,68,base,16);
+  c.lineWidth=1.2;c.strokeStyle='#ffffff20';c.stroke();
   if(j<12)mark(c,j,0,0,43);
   else if(j===12) {
     dot(c,0,0,25,white); shape(c,'M-7 -13L14 0L-7 13Z',base);
@@ -127,20 +156,24 @@ function icon(c:C,j:number) {
   }
 }
 function dock(c:C,b:number,hover:number) {
-  card(c,189,776,1222,104,28,'#17171eca');
-  c.strokeStyle='#fffdff66'; c.lineWidth=1.5; c.beginPath();c.roundRect(189,776,1222,104,28);c.stroke();
-  box(c,1220,791,1,70,'#ffffff56');
+  const top=dockY-31;
+  c.save();c.shadowColor='#06031155';c.shadowBlur=12;c.shadowOffsetY=3;
+  box(c,dockLeft,top,dockWidth,64,'#202029cc',18);c.restore();
+  c.strokeStyle='#fffdff46'; c.lineWidth=1; c.stroke();
+  box(c,(dockX(11)+dockX(12))/2,top+10,1,44,'#ffffff45');
   for(let j=0;j<apps.length;j++){
     const active=hover===j, x=dockX(j);
-    c.save(); c.translate(x,826-(active?13:0)); if(active)c.scale(1.22,1.22);
-    icon(c,j); c.restore();
+    const scale=iconSize/68*(active?1.18:1);
+    c.save();c.translate(x,dockY-(active?7:0));c.scale(scale,scale);
+    icon(c,j);c.restore();
     if(active){
-      const w=apps[j]!.length*9+35;
-      box(c,x-w/2,721,w,36,'#161421ed',10); label(c,apps[j]!,x,740,16,white,600,'center');
+      const w=apps[j]!.length*6.5+23;
+      box(c,x-w/2,top-34,w,24,'#20202af2',7);
+      label(c,apps[j]!,x,top-21,12,white,500,'center');
     }
   }
-  dot(c,dockX(0),869,2.8,white);
-  dot(c,dockX(12),869,2.3+1.1*Math.exp(-5*(b%1)),white);
+  dot(c,dockX(0),dockY+27,1.9,white);
+  dot(c,dockX(12),dockY+27,1.6+.7*Math.exp(-5*(b%1)),white);
 }
 
 type AudioBands=Pick<RenderInput,'sub'|'bass'|'mid'|'high'>;
@@ -149,41 +182,43 @@ export function home(c:C,b:number,hover=-1,selected=-1,levels?:AudioBands) {
   // Only the mountains breathe. Dock and file hit targets stay in place.
   c.drawImage(wallpaper(),-765*bloom,-418*bloom,1600*(1+bloom),900*(1+bloom));
   spring(c,b,levels?.high);
-  applyArtwork(c,0,36,1600,864);
-  box(c,0,0,1600,36,'#1b104165');
+  applyArtwork(c,0,menuHeight,1600,900-menuHeight);
+  box(c,0,0,1600,menuHeight,'#100c235c');
   // Peach blossom in the system menu.
-  c.save(); c.translate(26,18);
+  c.save(); c.translate(21,13);c.scale(.76,.76);
   for(let j=0;j<5;j++){c.rotate(PI*.4); dot(c,0,-6,4.5,white);}
   dot(c,0,0,3,'#503269'); c.restore();
-  label(c,'MacVJ',52,19,14,white,600);
-  for(const [j,t] of ['Scene','Audio','View','Help'].entries()) label(c,t,141+j*80,19,13.5,white,400);
+  label(c,'MacVJ',44,13.5,12.5,white,600);
+  for(const {name,x} of menus)label(c,name,x,13.5,12,white,400,'center');
   for(let j=0;j<14;j++) {
     const band=levels?(j<3?levels.sub:j<7?levels.bass:j<11?levels.mid:levels.high):0;
     const h=levels?3+band*(14+6*Math.abs(sin(j*.39+b*1.12))):4+13*Math.abs(sin(j*.39+b*1.12))*Math.exp(-.75*(b%1));
-    box(c,1291+j*5,18-h/2,3,h,'#ffe6d8',2);
+    box(c,1404+j*4,13-.35*h,2,.7*h,'#ffe6d8',1);
   }
-  label(c,'Mar 3     7:03 PM',1569,19,13.5,white,460,'right');
+  label(c,'Mar 3     7:03 PM',1580,13.5,12,white,440,'right');
   files.forEach((name,j)=>{
-    const y=102+133*j;
-    if(selected===j) box(c,1467,y-44,93,87,'#1e1a435a',9);
-    file(c,j,1514,y);
-    c.save(); c.shadowColor='#231021f0';c.shadowBlur=4;c.shadowOffsetY=1;
-    if(selected===j) box(c,1436,y+45,155,26,'#166bdf',6);
-    label(c,name,1514,y+59,13,white,500,'center'); c.restore();
+    const y=fileY(j);
+    if(selected===j) box(c,fileX-30,y-29,60,58,'#16131d65',7);
+    file(c,j,fileX,y);
+    c.save(); c.shadowColor='#090712ed';c.shadowBlur=3;c.shadowOffsetY=1;
+    if(selected===j) box(c,fileX-56,y+31,112,18,'#166bdf',4);
+    label(c,name,fileX,y+40,11.5,white,500,'center'); c.restore();
   });
   dock(c,b,hover);
 }
 
+export const finderBarHeight=46;
 export function finderBar(c:C,title:string,dark=false){
   const color=dark?'#e2e2e6':'#49494c';
   c.save();c.lineCap='round';c.lineJoin='round';
-  ['#ff5f57','#ffbd2e','#28c840'].forEach((v,j)=>dot(c,25+j*20,30,6,v));
-  c.translate(0,30);
+  ['#ff5f57','#ffbd2e','#28c840'].forEach((v,j)=>dot(c,21+j*18,finderBarHeight/2,5.5,v));
+  c.translate(0,finderBarHeight/2);
   function symbol(x:number,d:string){
     c.save();c.translate(x,0);c.strokeStyle=color;c.lineWidth=1.55;c.stroke(new Path2D(d));c.restore();
   }
-  symbol(105,'M3 -7L-4 0L3 7');symbol(140,'M-3 -7L4 0L-3 7');
-  label(c,title,176,1,15,color,600);
+  symbol(87,'M3 -7L-4 0L3 7');symbol(116,'M-3 -7L4 0L-3 7');
+  label(c,title,144,.5,13,color,550);
+  c.translate(192,0);c.scale(.84,.84);
   box(c,769,-15,38,30,dark?'#ffffff17':'#0001',6);
   symbol(788,'M-8 -8H-2V-2H-8ZM2 -8H8V-2H2ZM-8 2H-2V8H-8ZM2 2H8V8H2Z');
   symbol(827,'M-8 -6H-7M-8 0H-7M-8 6H-7M-3 -6H8M-3 0H8M-3 6H8');
@@ -198,37 +233,45 @@ export function finderBar(c:C,title:string,dark=false){
 }
 function finder(c:C,n:number){
   const x=-482,y=-292;
-  card(c,x,y,964,584,20,'#f9f8fa'); box(c,x,y,204,584,'#e3e1eb',20); box(c,x+178,y,26,584,'#e3e1eb');
-  ['#ff5f57','#ffbd2e','#28c840'].forEach((color,j)=>dot(c,x+28+j*25,y+32,7.5,color));
-  label(c,'Favorites',x+22,y+85,12,'#79788a',600);
-  box(c,x+13,y+155,177,39,'#cccbd9',8);
+  card(c,x,y,964,584,20,'#242634'); box(c,x,y,204,584,'#34374a',20); box(c,x+178,y,26,584,'#34374a');
+  c.strokeStyle='#65687b';c.lineWidth=1;c.beginPath();c.roundRect(x,y,964,584,20);c.stroke();
+  ['#ff5f57','#ffbd2e','#28c840'].forEach((color,j)=>dot(c,x+24+j*21,y+29,6.5,color));
+  label(c,'Favorites',x+22,y+85,12,'#babdd6',600);
+  box(c,x+13,y+155,177,39,'#50556e',8);
   ['Recents','Desktop','Documents','Downloads','Music','Pictures'].forEach((name,i)=>{
-    folder(c,x+36,y+128+46*i,21); label(c,name,x+58,y+129+46*i,13.5,ink);
+    folder(c,x+36,y+128+46*i,21); label(c,name,x+58,y+129+46*i,13.5,white);
   });
-  label(c,'‹   ›',x+226,y+30,37,'#78788d');
-  label(c,'卒業制作'+['_最終','_最終2','_最終_修正','_最終_修正_最終'][n%4]!,x+299,y+33,15,ink,580);
-  box(c,x+204,y+64,760,1,'#c9c8d4');
+  label(c,'‹   ›',x+226,y+30,37,'#babdd6');
+  label(c,'卒業制作'+['_最終','_最終2','_最終_修正','_最終_修正_最終'][n%4]!,x+299,y+33,15,white,580);
+  box(c,x+204,y+64,760,1,'#50556e');
   const names=['提出用','未使用','素材','修正前','修正後','これを提出','入稿用','本当の最終','卒業制作_最終','旧','念のため','印刷所','確認中','複製','その他'];
   names.forEach((name,j)=>{
     const x=-194+j%5*148,y=-136+Math.floor(j/5)*155;
-    folder(c,x,y,90);
+    folder(c,x,y,68);
     if(j===8)box(c,x-65,y+48,130,26,'#1678ff',5);
-    label(c,name,x,y+61,13,j===8?'white':ink,500,'center');
+    label(c,name,x,y+61,13,j===8?'white':'#e1e6fc',500,'center');
   });
 }
 
-function recursion(c:C,b:number) {
-  const open=move(b,2,3.6), fly=Math.max(0,b-5);
+function recursion(c:C,b:number,a:RenderInput) {
+  const close=move(b,13.5,16),open=move(b,2,3.6)*(1-close);
+  const fly=Math.max(0,b-5), size=.86;
   if(open){
+    c.save();c.translate(800+(fileX-800)*(1-open),450+(fileY(0)-450)*(1-open));c.scale(open,open);
     for(let j=0;j<1+Math.floor(fly);j++){
-      const u=fly-j, z=open*Math.pow(1.76,u);
-      if(z>15)continue;
-      c.save(); c.translate(800+714*(1-open),450-348*(1-open));c.scale(z,z);c.rotate(.23*sin(u*1.2));
+      // Each new window unfolds from the highlighted folder of its parent.
+      const u=fly-j, unfold=j?move(u,0,.56):1;
+      if(!unfold||u>4)continue;
+      const z=unfold*size*Math.pow(1.76,u*(1-close))*(1+.16*a.sub*move(fly,0,.5));
+      c.save();c.translate(360*(1-unfold),165*(1-unfold));c.scale(z,z);c.rotate(.23*sin(u*1.2));
       finder(c,j); c.restore();
     }
+    c.restore();
   }
-  const x=966+(1514-966)*move(b,0,1.88)-447*move(b,2,4.5);
-  cursor(c,x,523-413*move(b,0,1.88)+351*move(b,2,4.5),b>2&&b<2.4||b>4.8&&b%1<.2);
+  const pick=move(b,0,1.88),enter=move(b,2,4.5);
+  const x=966+(fileX-966)*pick+(800+250*size-fileX)*enter;
+  const y=523+(fileY(0)-523)*pick+(450+19*size-fileY(0))*enter;
+  cursor(c,x+(966-x)*close,y+(523-y)*close,b>2&&b<2.4||b>4.8&&b<14&&b%1<.2);
 }
 function folders(c:C,b:number,a:RenderInput) {
   const u=move(b,.1,4), r=move(b,4,7), lock=move(b,12,15);
@@ -248,29 +291,31 @@ function folders(c:C,b:number,a:RenderInput) {
 }
 function trash(c:C,b:number,a:RenderInput) {
   const pull=move(b,1,5), bounce=move(b,6,7), reveal=move(b,8,12);
+  const bin=dockX(apps.length-1), start=fileY(1);
   for(let j=0;j<18;j++) {
     const f=move(b-j*.11,.15,5);
-    if(f>0&&f<1)file(c,1,1514-f*(1514-dockX(13)),235+f*596-288*sin(PI*f));
+    if(f>0&&f<1)file(c,1,fileX+f*(bin-fileX),start+f*(dockY-start)-288*sin(PI*f));
   }
   if(b>=5&&b<8){
-    card(c,546,310,508,212,21,'#f7f7fb');
-    label(c,'Permanently delete “女雛.psd”?',800,370,17,ink,600,'center');
-    box(c,585,434,201,55,'#dedee9',12);box(c,808,434,201,55,'#e62c3a',12);
-    label(c,'Cancel',684,462,15,ink,460,'center');label(c,'Delete',908,462,15,white,460,'center');
+    card(c,616,351,368,150,15,'#f7f7fb');
+    label(c,'Permanently delete “女雛.psd”?',800,401,14,ink,600,'center');
+    box(c,637,447,158,33,'#dedee9',8);box(c,805,447,158,33,'#df303e',8);
+    label(c,'Cancel',716,464,13,ink,460,'center');label(c,'Delete',884,464,13,white,460,'center');
   }
   if(b>=8){
     for(let j=0;j<28;j++) {
       const t=(b*.9+j*2.4), r=(.5+j%5*.27)*295*reveal*(1+.1*a.bass);
-      doll(c,773+(dockX(13)-773)*(1-reveal)+r*cos(t),814-reveal*466+r*.72*sin(t)-48,.16);
+      doll(c,773+(bin-773)*(1-reveal)+r*cos(t),dockY-reveal*(dockY-348)+r*.72*sin(t)-48,.16);
     }
     const s=1.16*reveal;
-    doll(c,773+(dockX(13)-773)*(1-reveal),812-738*reveal,s,move(b,12,12.3));
-  }else cursor(c,1514-(1514-dockX(13))*pull-(dockX(13)-908)*bounce,235+581*pull-350*bounce-275*sin(PI*pull),b<5||b>=7.7);
+    doll(c,773+(bin-773)*(1-reveal),dockY-(dockY-74)*reveal,s,move(b,12,12.3));
+  }else cursor(c,fileX+(bin-fileX)*pull+(884-bin)*bounce,
+    start+(dockY-start)*pull+(464-dockY)*bounce-275*sin(PI*pull),b<5||b>=7.7);
 }
 
 export function desktop(c:C,i:number,b:number,a:RenderInput) {
   home(c,b,i===2&&b>4&&b<5?13:-1,i===0&&b>1.8&&b<3.6?0:-1);
-  if(i===0)recursion(c,b);
+  if(i===0)recursion(c,b,a);
   if(i===1)folders(c,b,a);
   if(i===2)trash(c,b,a);
 }

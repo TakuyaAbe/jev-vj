@@ -1,5 +1,5 @@
 import type { RenderInput } from '../../types';
-import {home,finderBar} from './desktop';
+import {home,finderBar,finderBarHeight} from './desktop';
 import {applyArtwork} from './artwork';
 import {type C,TAU,paper,box,label,line,dot,type,cursor,ramp,grain,grotesk,ink} from './print-tools';
 import {pizza,sakura,hishi} from './mochi';
@@ -15,13 +15,13 @@ export function delivery(c:C,b:number,a:RenderInput){
   const p=ramp(b,3,7)*(1-ramp(b,13,16));
   c.save();c.translate(800,420);c.scale(1+p*.46,1+p*.46);c.translate(-600,-350);
   c.save(); c.shadowColor='#18022268';c.shadowBlur=52;c.shadowOffsetY=22;
-  box(c,0,0,1200,700,'#27262b',17);c.restore();
-  box(c,1,68,1198,1,'#444247');
+  box(c,0,0,1200,700,'#27262b',14);c.restore();
+  box(c,1,finderBarHeight,1198,1,'#444247');
   finderBar(c,club,true);
   const win=ramp(b,6,10)*(1-ramp(b,12,15));
   // The download indicator is a pizza. Each successful transfer eats one
   // slice of the progress mask, revealing the poster inside the folder.
-  box(c,16,79,1168,602,'#1e1d20',9);
+  box(c,16,58,1168,623,'#1e1d20',9);
   for(let j=0;j<15;j++){
     const x=138+j%5*232,y=163+Math.floor(j/5)*199;
     const k=(j+1)%3;
@@ -39,7 +39,7 @@ export function delivery(c:C,b:number,a:RenderInput){
     type(c,'CLUB',-443,72,330,110,cream);
     pizza(c,213,0,404,a.beatPulse*.25);c.restore();
   }
-  applyArtwork(c,16,79,1168,602);
+  applyArtwork(c,16,58,1168,623);
   if(win<.96){
     const w=460;
     box(c,370,301,w,112,'#edeef3',15);

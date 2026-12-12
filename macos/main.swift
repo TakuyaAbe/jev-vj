@@ -37,7 +37,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         window.contentView = view
         window.center()
         if testing {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 75) { [self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [self] in
                 fail("Artwork test timed out")
             }
         } else {
@@ -131,8 +131,14 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         if CommandLine.arguments.contains("--syphon") {
             webView.evaluateJavaScript("document.getElementById('out').click()")
         }
+        if CommandLine.arguments.contains("--type") {
+            webView.evaluateJavaScript("document.querySelectorAll('#banks button')[9].click();document.getElementById('hide').click()")
+        }
         if CommandLine.arguments.contains("--showreel") {
             webView.evaluateJavaScript("document.querySelectorAll('#banks button')[12].click();document.getElementById('club').click()")
+        }
+        if CommandLine.arguments.contains("--after-hours") {
+            webView.evaluateJavaScript("document.getElementById('hour').click()")
         }
     }
 
@@ -150,22 +156,27 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
     // A background web view has no reliable animation frame clock. Step it
     // explicitly and read a pixel so both Canvas and WebGL have to paint.
     private func checkArtwork(_ index: Int) {
-        if index == 96 {
-            print("MacVJ WKWebView ready, 96 documents rendered")
+        if index == 218 {
+            print("MacVJ WKWebView ready, 98 original documents and 120 After Hours editions rendered")
             checkCamera()
             return
         }
-        let bank = index < 60 ? index / 5 : (index - 60) % 12
+        let bank = index >= 98 ? (index - 98) / 10 :
+            index >= 96 ? 2 + index - 96 : index < 60 ? index / 5 : (index - 60) % 12
         let slot = index < 60 ? index % 5 : 5 + (index - 60) / 12
+        let expected = index >= 98 ? 15 + (index - 98) % 10 :
+            index >= 96 ? 14 : slot >= 5 ? slot + 6 : slot + 1
         let script = """
         (() => {
           const buttons = document.querySelectorAll('#banks button')
           buttons[\(bank)].click()
-          document.querySelectorAll('#cues button')[\(slot)].click()
+          if (\(index) >= 98) document.querySelectorAll('#editions button')[1 + (\(index) - 98) % 10].click()
+          else if (\(index) >= 96) document.querySelector('#tools button:last-child').click()
+          else document.querySelectorAll('#cues button')[\(slot)].click()
           if (\(index) === 0) document.querySelector('#fx [data-key=U]').click()
           window.macvjTick()
           const p = document.getElementById('program')
-          return p.dataset.cue === '\(bank + 1)-\(slot >= 5 ? slot + 6 : slot + 1)' &&
+          return p.dataset.cue === '\(bank + 1)-\(expected)' &&
             p.getContext('2d').getImageData(800,450,1,1).data[3] === 255
         })()
         """

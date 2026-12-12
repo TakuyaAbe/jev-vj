@@ -107,17 +107,35 @@ function bake(){
 }
 
 // Slice from a single baked texture to keep crumbs and toppings aligned.
-export function pizza(c:C,x:number,y:number,width:number,lift=0){
+export function pizza(c:C,x:number,y:number,width:number,lift=0,
+  flight?:{x:number;y:number;angle:number;scale:number}){
   const src=pie??=bake();
   c.save();c.translate(x,y);c.scale(width/1000,width/1000);
   const slice=(inverse:boolean)=>{
     c.beginPath();c.moveTo(0,0);
-    c.arc(0,0,840,-3*PI/8,-PI/8);c.closePath();
+    const direction=flight?PI:-PI/4;
+    c.arc(0,0,840,direction-PI/8,direction+PI/8);c.closePath();
     if(inverse)c.rect(-590,-590,1180,1180);
     c.clip('evenodd');
   };
   if(lift<=.001)c.drawImage(src,-533,-533,1066,1066);
-  else{
+  else if(flight){
+    // The west-facing slice carries a three-layer mochi. Swing the cut
+    // around that topping, leaving its exact wedge missing from the pie.
+    c.save();slice(true);c.drawImage(src,-533,-533,1066,1066);c.restore();
+    const {x:dx,y:dy,angle,scale}=flight;
+    const stretch=Math.max(0,1+dx/480);
+    if(stretch>0)for(let k=1;k<=8;k++){
+      const px=-42*k,py=(k%2?1:-1)*px*.414;
+      const tx=(px+257)*scale,ty=py*scale;
+      const endX=dx-257+tx*cos(angle)-ty*sin(angle),endY=dy+tx*sin(angle)+ty*cos(angle);
+      c.beginPath();c.moveTo(px,py);
+      c.quadraticCurveTo((px+endX)/2,(py+endY)/2+lift*(38+k*6),endX,endY);
+      c.strokeStyle='#ffc74a';c.lineWidth=(8+sin(k))*stretch;c.stroke();
+    }
+    c.save();c.translate(dx-257,dy);c.rotate(angle);c.scale(scale,scale);c.translate(257,0);
+    slice(false);c.drawImage(src,-533,-533,1066,1066);c.restore();
+  }else{
     c.save();slice(true);c.drawImage(src,-533,-533,1066,1066);c.restore();
     const d=172*lift;
     for(let k=0;k<9;k++){
