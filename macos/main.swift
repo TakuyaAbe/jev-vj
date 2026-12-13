@@ -9,14 +9,16 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
     private var window: NSWindow!
     private var view: WKWebView!
     private let camera = CameraInput()
+    private let audio = AudioInput()
+    private let syphon = SyphonOutput()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         guard let document else { fail("Missing MacVJ.html"); return }
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "fullscreen")
         config.userContentController.add(camera, name: "cameraInput")
-        config.userContentController.add(AudioInput(), name: "audioInput")
-        config.userContentController.add(SyphonOutput(), name: "syphon")
+        config.userContentController.add(audio, name: "audioInput")
+        config.userContentController.add(syphon, name: "syphon")
         if #available(macOS 14, *) {
             // Keep drawing when the operator switches to the DJ application.
             config.preferences.inactiveSchedulingPolicy = .none
@@ -29,7 +31,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: width * 9 / 16),
                           styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
-        window.title = "MacVJ 1.1"
+        window.title = "MacVJ 1.6.1"
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 640, height: 360)
         window.backgroundColor = .black
@@ -53,6 +55,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        audio.stop()
         camera.shutdown { NSApp.reply(toApplicationShouldTerminate: true) }
         return .terminateLater
     }
@@ -82,6 +85,9 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
             item.target = self
         }
         display.addItem(.separator())
+        let flip = display.addItem(withTitle: "Flip Syphon Vertically", action: #selector(toggleSyphonFlip(_:)), keyEquivalent: "")
+        flip.target = self
+        display.addItem(.separator())
         let fullscreen = display.addItem(withTitle: "Enter Full Screen", action: #selector(NSWindow.toggleFullScreen(_:)), keyEquivalent: "f")
         fullscreen.keyEquivalentModifierMask = [.command, .control]
         let windows = submenu("Window")
@@ -89,6 +95,11 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         windows.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
         NSApp.mainMenu = bar
         NSApp.windowsMenu = windows
+    }
+
+    @objc private func toggleSyphonFlip(_ sender: NSMenuItem) {
+        syphon.flipVertically.toggle()
+        sender.state = syphon.flipVertically ? .on : .off
     }
 
     @objc private func zoom(_ sender: NSMenuItem) {
@@ -132,13 +143,19 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
             webView.evaluateJavaScript("document.getElementById('out').click()")
         }
         if CommandLine.arguments.contains("--type") {
-            webView.evaluateJavaScript("document.querySelectorAll('#banks button')[9].click();document.getElementById('hide').click()")
+            webView.evaluateJavaScript("document.querySelectorAll('#banks button')[9].click();document.querySelector('#cues button').click();document.getElementById('hide').click()")
         }
         if CommandLine.arguments.contains("--showreel") {
-            webView.evaluateJavaScript("document.querySelectorAll('#banks button')[12].click();document.getElementById('club').click()")
+            webView.evaluateJavaScript("document.getElementById('mixPage').click();document.getElementById('club').click()")
         }
         if CommandLine.arguments.contains("--after-hours") {
-            webView.evaluateJavaScript("document.getElementById('hour').click()")
+            webView.evaluateJavaScript("document.getElementById('mixPage').click();document.getElementById('hour').click()")
+        }
+        if CommandLine.arguments.contains("--stage") {
+            webView.evaluateJavaScript("document.querySelector('#liveBanks button').click();document.querySelector('#cues button').click()")
+        }
+        if CommandLine.arguments.contains("--audio") {
+            webView.evaluateJavaScript("document.getElementById('listen').click()")
         }
     }
 
@@ -146,10 +163,32 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         view.evaluateJavaScript("window.macvjReady === true") { [self] result, error in
             if let error { fail(error.localizedDescription); return }
             if result as? Bool == true {
-                checkArtwork(0)
+                checkAudioMenu()
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [self] in checkReady() }
+        }
+    }
+
+    private func checkAudioMenu() {
+        guard #available(macOS 14.2, *) else { checkArtwork(0); return }
+        let script = """
+        const el = id => document.getElementById(id)
+        el('listen').click()
+        for (let i = 0; i < 80 && el('appAudio').hidden; i++)
+          await new Promise(r => setTimeout(r, 50))
+        const ready = el('audioApp').value === 'all' && !el('macAudio').disabled &&
+          !el('appAudio').hidden && el('status').textContent === 'No input'
+        el('listen').click()
+        return ready
+        """
+        view.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { [self] result in
+            guard case .success(let ready) = result, ready as? Bool == true else {
+                fail("Mac Audio picker unavailable")
+                return
+            }
+            print("Mac Audio picker ready, capture off")
+            checkArtwork(0)
         }
     }
 
@@ -158,7 +197,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
     private func checkArtwork(_ index: Int) {
         if index == 218 {
             print("MacVJ WKWebView ready, 98 original documents and 120 After Hours editions rendered")
-            checkCamera()
+            checkStage()
             return
         }
         let bank = index >= 98 ? (index - 98) / 10 :
@@ -170,7 +209,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         (() => {
           const buttons = document.querySelectorAll('#banks button')
           buttons[\(bank)].click()
-          if (\(index) >= 98) document.querySelectorAll('#editions button')[1 + (\(index) - 98) % 10].click()
+          if (\(index) >= 98) document.querySelectorAll('#editions button')[(\(index) - 98) % 10].click()
           else if (\(index) >= 96) document.querySelector('#tools button:last-child').click()
           else document.querySelectorAll('#cues button')[\(slot)].click()
           if (\(index) === 0) document.querySelector('#fx [data-key=U]').click()
@@ -189,9 +228,63 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         }
     }
 
+    private func checkStage() {
+        let script = """
+        (() => {
+          document.querySelector('#fx [data-key=U].on')?.click()
+          const p = document.getElementById('program')
+          const banks = document.querySelectorAll('#liveBanks button')
+          if (banks.length !== 5) return false
+          for (const [i,bank] of banks.entries()) {
+            bank.click()
+            const files = document.querySelectorAll('#cues button')
+            if (files.length !== 5) return false
+            for (const [j,file] of files.entries()) {
+              file.click()
+              if (p.dataset.cue !== (14+i)+'-'+(1+j)) return false
+              const rgb = p.getContext('2d').getImageData(796,446,8,8).data
+              if (!rgb.some((x,k) => k%4!==3 && x>0)) return false
+            }
+          }
+          document.getElementById('stageSetup').click()
+          const open = document.getElementById('showEditor').open
+          document.getElementById('cancelShow').click()
+          document.getElementById('mixPage').click()
+          if (p.dataset.cue !== '18-5') return false
+          const themes = document.querySelectorAll('#cues button')
+          if (themes.length !== 9) return false
+          const slots = [1,2,3,4,5,11,12,13,25]
+          const counts = [8,8,9,8,10,12,12,12,10]
+          for (const [j,theme] of themes.entries()) {
+            theme.click()
+            const chapters = document.querySelectorAll('#chapters button')
+            if (p.dataset.cue !== '13-'+slots[j] || chapters.length !== counts[j]) return false
+            chapters[chapters.length-1].click()
+            if (p.dataset.cue !== '13-'+slots[j] || p.dataset.mixIndex !== String([7,7,8,7,96,11,11,11,108][j])) return false
+            document.getElementById('mixNext').click()
+            if (p.dataset.mixIndex !== String(j===4 ? 97 : j===8 ? 109 : 0)) return false
+          }
+          document.getElementById('hour').click()
+          if (p.dataset.edition !== '0') return false
+          document.querySelector('#chapters button:last-child').click()
+          if (p.dataset.edition !== '108') return false
+          return open
+        })()
+        """
+        view.evaluateJavaScript(script) { [self] result, error in
+            if let error { fail(error.localizedDescription); return }
+            guard result as? Bool == true else { fail("Stage or Mix failed"); return }
+            print("25 Stage cuts, lineup, 9 mixes, chapter offsets and next clip verified")
+            checkCamera()
+        }
+    }
+
     private func checkCamera() {
         let script = """
+        document.getElementById('appsPage').click()
         document.querySelectorAll('#banks button')[11].click()
+        if (document.getElementById('camera').hidden || document.getElementById('program').dataset.cue !== '13-25')
+          return 'Develop did not expose the camera while browsing'
         document.querySelector('#fx [data-key=U].on')?.click()
         document.getElementById('webcam').click()
         for (let i = 0; i < 50 && document.getElementById('shutter').disabled; i++)
@@ -224,6 +317,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        audio.stop()
         fail("WebKit stopped")
     }
 

@@ -1,4 +1,5 @@
 import type {RenderInput} from '../../types';
+import {inkDogPose} from './ink-dog';
 import {type C,TAU,ink,paper,vermilion,mincho,box,label,type,line,dot,points,grain,ramp,cursor} from './print-tools';
 
 export const vectorFiles=[
@@ -9,52 +10,41 @@ export const vectorFiles=[
   ['全員こっち見た','一本の曲線をつまみ上げたら、いっせいに目が合った'],
 ] as const;
 const {cos,sin,PI,abs}=Math;
-type P=[number,number];
 
-// Resample one unbroken pen path at an uneven 8 drawings per second.
-// The loose tail remembers the preceding beat after the snout has stopped.
 function dog(c:C,b:number,a:RenderInput) {
-  const step=Math.floor(b*4),t=step/4;
-  const nose=213+128*sin(PI*t/4)-85*a.bass, tail=867+83*sin((t-.72)*PI/4);
-  const x=nose,y=375-74*abs(sin(PI*t*.5))-a.beatPulse*26;
-  const run=sin(PI*t), h=584;
-  const wag=58*sin((t-.42)*PI);
-  const p:P[]=[
-    [x-43,y-1],[x+62,y+9],[x+90,y-101],[x+153,y-123],[x+203,y-93],
-    [x+206,y+17],[x+148,y+45],[x+149,y-92],[x+245,y-64],
-    [x+264,y-46],[tail-149,300-37*run],[tail-28,320],[tail+51,307],[tail+91+wag,198],
-    [tail+74+wag,124],[tail+52+wag,203],[tail+104,352],[tail+80,452],
-    [tail+140-61*run,h],[tail+23-61*run,h],[tail-24,442],
-    [tail-91,434],[tail-84+56*run,h-70],[tail-171+56*run,h-61],[tail-136,436],
-    [tail-243,480],[x+314,438],[x+373-74*run,h-23],[x+265-72*run,h-12],[x+265,428],
-    [x+211,444],[x+195+68*run,h+6],[x+108+65*run,h],[x+169,427],
-    [x+163,y+69],[x+97,y+48],[x+52,y+67],[x-29,y+50],[x-43,y-1],
-  ];
+  const {p,x,y,run,nod,tremor,width}=inkDogPose(b,a);
   box(c,0,0,1248,744,'#fdfcf7');
   c.lineJoin='round';c.lineCap='round';
   const path=new Path2D();path.moveTo(p[0]![0],p[0]![1]);
   for(let j=1;j<p.length;j++){
     const [x0,y0]=p[j-1]!, [x1,y1]=p[j]!;
-    const n=Math.max(3,Math.floor(Math.hypot(x1-x0,y1-y0)/12));
-    for(let k=1;k<=n;k++){
-      const u=k/n;
-      path.lineTo(x0+(x1-x0)*u+sin(8*u+j*.8+step)*1.7,y0+(y1-y0)*u+sin(9*u+j+step)*2.2);
+    // Retain the same samples as the body stretches. Pin both ends of
+    // every wobble to the actual editable anchors.
+    for(let k=1;k<=12;k++){
+      const u=k/12, weight=4*u*(1-u);
+      path.lineTo(x0+(x1-x0)*u+sin(8*u+j*.8+tremor)*1.7*weight,
+                  y0+(y1-y0)*u+sin(9*u+j+tremor)*2.2*weight);
     }
   }
-  c.lineWidth=5+.9*sin(t);c.strokeStyle='#171412';c.stroke(path);
+  c.lineWidth=width;c.strokeStyle='#171412';c.stroke(path);
   dot(c,x+112,y-41,5,ink);dot(c,x-40,y+3,12,ink);
-  if(b<5||b>=13){
+  const handles=1-ramp(b,4.75,5)+ramp(b,13,13.25);
+  if(handles>0){
+    c.save();c.globalAlpha=handles;
     const blue='#0c61ff';
     c.lineWidth=1.4;c.strokeStyle=blue;c.stroke(path);
     for(const [x0,y0] of p)box(c,x0-4,y0-4,8,8,blue);
     line(c,'M'+(x-43)+' '+(y-1)+' l-43 -45',blue,2);
     cursor(c,x-86,y-46,true);
+    c.restore();
   }else if(b>8&&b<11.3){
+    c.save();c.globalAlpha=ramp(b,8,8.16)*(1-ramp(b,11.14,11.3));
     const red='#ff3304';
     for(let k=0;k<3;k++){
-      const r=33+15*k+21*a.beatPulse;
+      const r=33+15*k+21*nod;
       points(c,[x-88-r,y-24*(k-1),x-77-2*r,y-63*(k-1)+3*run],red,4);
     }
+    c.restore();
   }
   grain(c,.072);
 }

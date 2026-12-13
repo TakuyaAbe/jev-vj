@@ -7,6 +7,25 @@ interface Signal {
 export const speeds=[0,1,2,.5] as const;
 const approach=(v:number,target:number,dt:number,seconds:number)=>v+(target-v)*(1-Math.exp(-dt/seconds));
 
+// Only the continuous controls feed this envelope. Metering, beat detection,
+// onsets and Flow must still see the unfiltered 50 Hz input.
+type Bands=Pick<Signal,'energy'|'sub'|'bass'|'mid'> & {high:number};
+const bands=['energy','sub','bass','mid','high'] as const;
+export class MotionLevels {
+  private target:Bands={energy:0,sub:0,bass:0,mid:0,high:0};
+  private value={...this.target};
+  tick(input:Bands,dt:number){
+    for(const key of bands){
+      const low=key==='sub'||key==='bass';
+      const rising=input[key]>this.target[key];
+      const seconds=low?(rising?.045:.12):(rising?.022:.07);
+      this.target[key]=approach(this.target[key],input[key],dt,seconds);
+      this.value[key]=approach(this.value[key],this.target[key],dt,low?.028:.016);
+    }
+    return this.value;
+  }
+}
+
 // At a boundary 63.9999999999 and 64 must select the same scene. Restrict
 // rounding to floating-point residue so the detector can still slew the grid.
 function snapBeat(value:number){

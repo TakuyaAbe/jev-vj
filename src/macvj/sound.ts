@@ -23,13 +23,18 @@ export function notice(text:string) {
 }
 const silent={energy:0,bass:0,mid:0,sub:0,high:0};
 const wave=new Float32Array(2048), spectrum=new Uint8Array(1024);
-const tracker=new BeatTracker();
+// Native PCM already has a sample clock. Keep its bass-dropout protection
+// independent of the interpolation used by Web Audio.
+const tracker=new BeatTracker({holdThroughBreaks:true});
 let previous=silent, level=silent, last=-1, onset=-1;
 let engine:AudioEngine|undefined, demo:AudioBuffer|undefined;
 let source:'none'|'native'|'browser'|'demo'|'file'='none';
 let loading=false, pending:AbortController|undefined;
 let connectedAt=-1;
+let tappedApp='', lastAudible=-1;
 const device=get<HTMLSelectElement>('device');
+const audioApp=get<HTMLSelectElement>('audioApp');
+const macAudio=get('macAudio'), macAudioHint=get('macAudioHint');
 const seek=get<HTMLInputElement>('seek'),scrub=get('scrub');
 let dragging=false;
 const clock=(seconds:number)=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
@@ -45,6 +50,10 @@ function meter(f:FrameFeatures) {
   level={energy:f.rawRms,bass:f.bass,sub:f.sub,mid:f.mid,high:f.high};
 }
 function hardware(frame:Levels) {
+  if(tappedApp&&frame.energy>0){
+    lastAudible=now();
+    if(!macAudioHint.hidden)macAudioHint.hidden=true;
+  }
   // InputMeter reports a 52 dB display range. Restore relative amplitude
   // before measuring an attack. A small hat rising out of silence should
   // not compete with the downbeat of a loud kick.
@@ -61,34 +70,46 @@ function buttons() {
   get('stop').disabled=source==='none'&&!loading;
   get('start').disabled=loading||!!device.selectedOptions[0]?.disabled;
   device.disabled=loading;
+  audioApp.disabled=loading;
+  macAudio.disabled=loading||!audioApp.value||!!audioApp.selectedOptions[0]?.disabled;
+  macAudio.classList.toggle('on',!!tappedApp);
   get('refresh').disabled=loading;
   get('open').disabled=loading;
   get('tabAudio').disabled=loading;
   get('demo').disabled=loading;
-  get('start').classList.toggle('on',source==='browser'||source==='native');
+  get('start').classList.toggle('on',source==='browser'||source==='native'&&!tappedApp);
   get('demo').classList.toggle('on',source==='demo');
 }
 function status(s:string) {
   get('status').textContent=s; get('status').title=s;
+  get('listen').title='Audio · '+s+' (L)';
+  get('listen').classList.toggle('connected',source!=='none');
   buttons();
 }
 function stop() {
   pending?.abort(); pending=undefined; connectedAt=-1;
   if(source==='native') native?.audioInput?.postMessage('stop');
+  tappedApp=''; lastAudible=-1; macAudioHint.hidden=true;
   source='none'; previous=level=silent; last=onset=-1;
   engine?.stop(); tracker.reset(); loading=false;
   status('No input');
 }
-function devices(list:Device[]) {
-  const id=device.value, previous=device.selectedOptions[0]?.label;
-  device.replaceChildren(new Option('Default Input',''));
-  for(const item of list) if(item.id) device.add(new Option(item.label,item.id));
-  // Never silently substitute the built-in microphone for a missing mixer.
+function devices(list:Device[],picker=device) {
+  const apps=picker===audioApp;
+  const id=picker.value, previous=picker.selectedOptions[0]?.label;
+  picker.replaceChildren();
+  if(!apps) picker.add(new Option('Default Input',''));
+  for(const item of list) if(item.id) picker.add(new Option(item.label,item.id));
+  // Never widen an unavailable app to all audio or a mixer to the default mic.
   if(id&&!list.some(d=>d.id===id)){
     const missing=new Option((previous||'Device').replace(/ · Offline$/,'')+' · Offline',id);
-    missing.disabled=true; device.add(missing);
+    missing.disabled=true; picker.add(missing);
+    if(apps&&tappedApp){
+      stop(); notice('Playback app offline. Play audio, then refresh.');
+    }
   }
-  device.value=id;
+  picker.value=id||(apps?'all':'');
+  if(apps)get('appAudio').hidden=picker.length===0;
   buttons();
 }
 async function refresh() {
@@ -99,20 +120,25 @@ async function refresh() {
 }
 window.macvjInput=(type,value)=>{
   if(type==='devices') return devices(value as Device[]);
+  if(type==='apps'&&native?.audioInput) return devices(value as Device[],audioApp);
   if(source!=='native'||type==='stopped') return;
   if(type==='started'){ loading=false; connectedAt=now(); status(String(value)); }
   if(type==='frame') hardware(value as Levels);
   if(type==='error'){ stop(); notice(String(value)); }
 };
 
-async function start(kind:'input'|'demo'|'file'|'tab',file?:File) {
+async function start(kind:'input'|'demo'|'file'|'tab'|'tap',file?:File) {
   if(loading||kind==='input'&&device.selectedOptions[0]?.disabled) return;
+  if(kind==='tap'&&(!native?.audioInput||macAudio.disabled))return;
   stop(); notice(''); loading=true;
-  status('Connecting…');
-  if(kind==='input'&&native?.audioInput){
-    source='native'; native.audioInput.postMessage('start:'+device.value);
+  if((kind==='input'||kind==='tap')&&native?.audioInput){
+    source='native';
+    if(kind==='tap')tappedApp=audioApp.value;
+    status(tappedApp?'Connecting Mac Audio…':'Connecting…');
+    native.audioInput.postMessage(tappedApp?'tap:'+tappedApp:'start:'+device.value);
     return;
   }
+  status('Connecting…');
   pending=new AbortController();
   const {signal}=pending;
   try {
@@ -137,7 +163,7 @@ async function start(kind:'input'|'demo'|'file'|'tab',file?:File) {
       await a.playBuffer(demo??=renderDemoTrack(a.ctx.sampleRate),'demo',0,signal);
       if(signal.aborted) return;
       source=kind; status('Demo');
-    } else if(file){
+    } else if(kind==='file'&&file){
       await a.streamFile(file,signal);
       if(signal.aborted) return;
       source=kind; status(file.name);
@@ -150,6 +176,12 @@ async function start(kind:'input'|'demo'|'file'|'tab',file?:File) {
 }
 export function setupSound() {
   device.onchange=()=>{device.blur(); buttons()};
+  audioApp.onchange=()=>{
+    audioApp.blur();
+    if(tappedApp&&tappedApp!==audioApp.value)stop();
+    buttons();
+  };
+  macAudio.onclick=()=>void start('tap');
   const file=get<HTMLInputElement>('file');
   seek.oninput=()=>{dragging=true;get('atTime').textContent=clock(seek.valueAsNumber)};
   seek.onchange=()=>{
@@ -163,6 +195,7 @@ export function setupSound() {
   get('listen').onclick=()=>{
     const el=get('sources'); el.hidden=!el.hidden;
     get('listen').classList.toggle('on',!el.hidden);
+    get('listen').setAttribute('aria-expanded',String(!el.hidden));
     if(!el.hidden) void refresh();
   };
   get('refresh').onclick=()=>void refresh();
@@ -203,7 +236,11 @@ export function readSound(t:number) {
     }
   }
   if(connectedAt>=0&&t-Math.max(connectedAt,last)>3){
-    stop(); notice('No audio signal. Reconnect the device and restart input.');
+    const message=tappedApp?'No audio signal. Check System Audio Recording access and retry Mac Audio.':
+      'No audio signal. Reconnect the device and restart input.';
+    stop(); notice(message);
+  }else if(tappedApp&&connectedAt>=0&&t-Math.max(connectedAt,lastAudible)>4&&macAudioHint.hidden){
+    macAudioHint.hidden=false;
   }
   const active=source!=='none'&&last>=0&&t-last<.35;
   const v=active?level:silent;

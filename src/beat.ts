@@ -11,6 +11,12 @@ const MAX_BPM = 180;
  * flux for the downbeat. Re-estimated every 0.5 s once 4 s of audio exist.
  */
 export class BeatTracker {
+  private readonly holdThroughBreaks: boolean;
+
+  constructor({holdThroughBreaks = false} = {}) {
+    this.holdThroughBreaks = holdThroughBreaks;
+  }
+
   private env = new Float32Array(RING);
   private bassEnv = new Float32Array(RING);
   private times = new Float64Array(RING);
@@ -169,14 +175,17 @@ export class BeatTracker {
     const newBpm = 60 / newPeriod;
     const conf = Math.max(0, Math.min(1, c / ac0));
 
-    if (this.lastSample) {
+    if (this.lastSample || this.holdThroughBreaks) {
       // Keep time through a bass dropout. Otherwise a perfectly periodic
       // offbeat hat can win the comb once the last kick leaves the window.
       let recent = 0;
       for (let i = 0; i < RATE * 2; i++) recent = Math.max(recent, this.at(this.bassEnv, i));
       this.attackPeak = Math.max(recent, this.attackPeak * .965);
-      // Require a drop of about 18 dB so a quieter bass line still tracks.
-      if (this.beatRef && recent < .12 * this.attackPeak) {
+      // Native meters measure only two low bands. A sustained bass note
+      // can mask the smaller kick, so wait for a deeper drop (-24 dB
+      // versus -18 dB for the FFT) before ignoring the current phase.
+      const floor = this.lastSample ? .12 : .063;
+      if (this.beatRef && recent < floor * this.attackPeak) {
         this.locked = false;
         this.confidence = 0;
         // Don't let the hats from the break outvote the returning kick.

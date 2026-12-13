@@ -1,5 +1,25 @@
 {
   "set": "MacVJ · After Hours",
+  "stage": {
+    "artwork": "HINA MATSURI · OKACHI DOMINO CLUB · 2027.2.27 · 主催側から提供されたメインビジュアルと縦長の告知案2点を参照し、パスと文字を描き起こした。",
+    "references": [
+      {
+        "work": "INFINITE AXIS Vol.01｜Futuristic Geometric Tunnel Loops for VJ & Live Visuals",
+        "url": "https://www.youtube.com/watch?v=f3OL260y0UY",
+        "motion": "消失点を囲む光と構造の反復。Axis では青い反射と暖色の光を別々の稜線に沿わせた。"
+      },
+      {
+        "work": "【keistick】活性化サーバー presents POLYSH!!!",
+        "url": "https://www.youtube.com/watch?v=Jz3NAgi-EPs&t=185s",
+        "motion": "冒頭の動く地と大きな文字、3分05秒頃の絵と名簿の並置。Playbill では左の瞳と右の名簿が別々に動く。"
+      },
+      {
+        "work": "SKYTOPIA - SIGNS (Deluxe) [Teaser for M3]",
+        "url": "https://www.youtube.com/watch?v=l3u6u5RXLFQ",
+        "motion": "映像と固定された文字の窓。Iris TV では窓のサイズも変わり、同じ瞳が炎と円に分かれる。"
+      }
+    ]
+  },
   "beatTestSources": [
     {
       "artist": "Lars Behrenroth",

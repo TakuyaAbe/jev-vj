@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { BeatTracker } from '../src/beat.ts'
-import { Phrasing } from '../src/macvj/phrasing.ts'
+import { MotionLevels, Phrasing } from '../src/macvj/phrasing.ts'
+import { inkDogPose } from '../src/plugins/nyuko/ink-dog.ts'
 
 const hz=50, dt=1/hz
 const signal=(level,beat=null)=>({active:true,energy:level,bass:level,sub:level,mid:level,beat})
@@ -205,6 +206,76 @@ test('FFT tracking keeps the kick phase through a break with louder offbeat hats
       close(p.bpm,120,1)
       close(p.beat-beat,Math.round(p.beat-beat),.1)
     }
+  }
+})
+
+test('Mac Audio keeps the 94 BPM step when the kick drops out for 15 seconds',()=>{
+  const tracker=new BeatTracker({holdThroughBreaks:true}),p=new Phrasing()
+  let phase=0,held=false
+  for(let i=0;i<38*hz;i++){
+    const t=i/hz,b=t*94/60
+    const kick=(t<15||t>=30)&&Math.abs(b-Math.round(b))<.016
+    const hat=Math.abs(b-Math.floor(b)-.5)<.016
+    tracker.push({t,flux:kick?.7:hat?.18:.001,bassFlux:kick?.5:hat?.001:0})
+    const s=signal(kick?.9:hat?.32:.04,tracker.info(t))
+    const step=p.tick({...s,bass:kick?.9:.01,sub:kick?.85:.01},dt,0,phase,false,false)
+    phase+=step.score
+    if(t>=17&&t<30){
+      held ||= p.sync==='Hold'
+      close(step.music*60/dt,94,1)
+      close(p.beat-b,Math.round(p.beat-b),.06)
+    }
+  }
+  assert(held)
+  assert.equal(p.sync,'Sync')
+  close(p.bpm,94,1)
+})
+
+test('Mac Audio keeps listening when kicks get 20 dB quieter',()=>{
+  const tracker=new BeatTracker({holdThroughBreaks:true})
+  for(let i=0;i<14*hz;i++){
+    const t=i/hz
+    const kick=i%25===0?(t<8?1:.1):0
+    tracker.push({t,flux:.7*kick,bassFlux:.5*kick})
+    if(t>=8){
+      assert.ok(tracker.locked)
+      close(tracker.bpm,120,1)
+    }
+  }
+})
+
+test('Ink Dog moves every frame across the 16-beat seam at every Flow speed',()=>{
+  for(const speed of [.5,1,2]){
+    const at=i=>{
+      const beats=i*94/3600
+      return inkDogPose(beats*speed%16,{bass:0,beatPhase:beats%1})
+    }
+    let prev=at(0)
+    for(let i=1;i<Math.ceil(3600*17/(94*speed));i++){
+      const next=at(i)
+      const distance=Math.max(...next.p.map(([x,y],j)=>Math.hypot(x-prev.p[j][0],y-prev.p[j][1])))
+      assert(distance>0 && distance<18,`Flow ${speed}× moved ${distance} px in one frame`)
+      assert(Math.abs(next.width-prev.width)<.06)
+      prev=next
+    }
+  }
+})
+
+test('Motion smoothing preserves raw levels, follows an attack and settles at rest',()=>{
+  for(const fps of [30,60,120]){
+    const levels=new MotionLevels()
+    const loud={energy:1,bass:1,sub:1,mid:1,high:1},quiet={energy:0,bass:0,sub:0,mid:0,high:0}
+    let last=0
+    for(let i=0;i<fps;i++){
+      const {bass}=levels.tick(loud,1/fps)
+      assert(bass>=last && (bass-last)*fps<12)
+      if(i===Math.ceil(.1*fps)-1)assert(bass>.7)
+      last=bass
+    }
+    assert.equal(loud.bass,1)
+    assert(levels.tick(quiet,1/fps).bass>.8)
+    for(let i=0;i<fps;i++)last=levels.tick(quiet,1/fps).bass
+    assert(last<.001)
   }
 })
 

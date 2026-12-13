@@ -60,7 +60,7 @@ private actor SyphonPublisher {
         queue = nil
     }
 
-    func publish(_ base64: String) -> Bool {
+    func publish(_ base64: String, flipVertically: Bool) -> Bool {
         guard let server, server.hasClients else { return true }
         return autoreleasepool {
             guard base64.utf8.count <= 16 * 1024 * 1024, let data = Data(base64Encoded: base64),
@@ -80,10 +80,10 @@ private actor SyphonPublisher {
                 context = CIContext(mtlCommandQueue: queue, options: [.cacheIntermediates: false])
             }
             guard let texture, let context, let color else { return false }
-            // Core Image's origin is bottom left. Flip during rendering so the
-            // Metal recipient sees the canvas's top row first, with a plain blit.
-            let upright = image.oriented(.downMirrored)
-            context.render(upright, to: texture, commandBuffer: buffer, bounds: image.extent, colorSpace: color)
+            // VDMX6 displays row zero at the bottom. Keep Core Image's row
+            // order by default. Top-first receivers can opt in to a single flip.
+            let frame = flipVertically ? image.oriented(.downMirrored) : image
+            context.render(frame, to: texture, commandBuffer: buffer, bounds: image.extent, colorSpace: color)
             server.publish(texture, on: buffer, region: image.extent, flipped: false)
             buffer.commit()
             buffer.waitUntilCompleted()
@@ -94,6 +94,7 @@ private actor SyphonPublisher {
 
 @MainActor
 final class SyphonOutput: NSObject, WKScriptMessageHandler {
+    var flipVertically = false
     private enum Status: String { case off, waiting, ready, error }
     private weak var view: WKWebView?
     private var session: SyphonPublisher?
@@ -121,7 +122,7 @@ final class SyphonOutput: NSObject, WKScriptMessageHandler {
                 guard self.session === session else { return }
                 while let frame = latest {
                     latest = nil
-                    let ok = await session.publish(frame)
+                    let ok = await session.publish(frame, flipVertically: flipVertically)
                     guard self.session === session else { return }
                     if !ok { finish(.error); return }
                 }

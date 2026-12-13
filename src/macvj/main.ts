@@ -1,5 +1,7 @@
 import './style.css';
-import { sets,drawFile,highlights,looseLines,seriesCut,clubStart,series,fileCount,spacingFiles,spacingStart } from '../plugins/nyuko/catalog';
+import { button,letters,names,tools,firstLive,setupLibrary,rememberArtwork } from './library';
+import { mixes,position,show,special,spacingSlot,firstEdition,fullSet } from './mix';
+import { sets,drawFile,highlights,looseLines,seriesCut,clubStart,series,spacingFiles,spacingStart } from '../plugins/nyuko/catalog';
 import { effects,inks,Rack,setFilters,type Grade } from './filters';
 import { drawMac } from '../plugins/nyuko/mac-show';
 import { draw } from '../plugins/nyuko/show';
@@ -8,8 +10,11 @@ import type { RenderInput } from '../types';
 import { get,native,setupSound,readSound,notice } from './sound';
 import { setupCamera } from './camera';
 import { output } from './output';
-import { Phrasing } from './phrasing';
-import { afterNames,score,sceneBeats,scoreBeats,playEdition } from './after-hours';
+import { MotionLevels, Phrasing } from './phrasing';
+import { afterNames,score,sceneBeats,playEdition } from './after-hours';
+import { applyArtwork } from '../plugins/nyuko/artwork';
+import { duration,liveKeys,liveBanks,liveFiles,renderLive } from './stage';
+import { setupStage } from './stage-setup';
 
 const screen=get<HTMLCanvasElement>('program');
 const ctx=screen.getContext('2d',{alpha:false})!;
@@ -19,142 +24,85 @@ const c=stage.getContext('2d',{alpha:false})!;
 const send=output(screen);
 setupSound();
 
-// Bank numbers are physical positions. Within every bank the top row of
-// letter keys cues an action. Pressing the same key again is a hard cut.
-const letters='QWERT';
-const mixes=['Spring Studio','MacVJ','Press Night','Loose Lines','Archive '+fileCount];
-const show=sets.length, pressBank=7, lr=11, special=10;
-const spacingSlot=special+series.length;
-const firstEdition=spacingSlot+1,fullSet=firstEdition+10;
-const names=[...apps.slice(0,12),'Mix'];
-const labels=[
-  ['Preview','Tags','Send Files','Columns','Night Tide'],
-  ['Shadows','First Light','Dew','Orbit','Halftone Eye'],
-  ['Ink Dog','Summit','Calendar','Tea Box','Eye Contact'],
-  ['Yamaji','Ihatovo','Notice','Lexicon','Dance'],
-  ['Turntable','Last Train','Inn','Button','Master'],
-  ['Night Train','Fold','Matte','Spectrum','Rotoscope'],
-  ['Braid','Celadon','Spiral','Silk','Metal Bloom'],
-  ['Peach','Mochi','Moiré','Zine','Bass Press'],
-  ['Gallery','Present','Reactions','Mute','Raise Hand'],
-  ['Matrix','Lens','Darkroom','Minamimon','Specimen'],
-  ['Glass','UFO','Cat Paws','Chrome','Abyss'],
-  ['Bleach','Sakura','Red Filter','Light Leak','Solarize'],
-  mixes,
-];
-const tools=[
-  ['Nested Folders','Clean Up','Empty Trash'],
-  ['Duplicate','Marquee','Transparency','Visibility','History'],
-  ['Direct Select','Align','Blend','Outline','Pathfinder'],
-  ['Overset','Tracking','Baseline Grid','Spreads','Preflight'],
-  ['Multiplayer','Auto Layout','Prototype'],
-  ['Keyframes','Easy Ease','Render Queue'],
-];
+const pressBank=7,lr=11;
 let bank=-1, slot=0, paused=false, phase=0, elapsed=0, fxBeat=0;
 let hover=-1, selected=-1, manual=0, lastTap=-1;
 let taps:number[]=[];
 const phrasing=new Phrasing();
 get('pace').onclick=()=>{phrasing.cycle();get('rate').textContent=phrasing.label};
 let black=false,individual=false,dirty=true;
-const common=new Rack(), racks=Array.from({length:labels.length+1},()=>new Rack());
+const common=new Rack(), racks=Array.from({length:names.length+liveBanks.length+1},()=>new Rack());
 const current=()=>individual?racks[bank+1]!:common;
 const camera=setupCamera(()=>cue(lr,bank===lr?slot:0),()=>{dirty=true},()=>{if(paused)get('pause').click()});
 const deck=get('deck'), reveal=get('reveal');
-const button=(key:string,title:string,act:()=>void)=>{
-  const el=document.createElement('button'),cap=document.createElement('kbd');
-  cap.textContent=key; el.append(cap,' '+title);
-  el.onclick=()=>{act();el.blur()};return el;
-};
-const selectors=names.map((name,i)=>{
-  const el=button('1234567890-=↵'[i]!,name,()=>cue(i));
-  el.title=i===show?'Mixes':apps[i]!;get('banks').append(el);return el;
+const library=setupLibrary(cue,folder=>camera.show(bank===lr,folder===lr));
+const live=setupStage(()=>{
+  showCredit();
+  // Refresh only the operator's thumbnails, even if a different bank is
+  // paused on Program. Reuse the visible thumbnail nodes in the current row.
+  if(held){
+    const sample=document.createElement('canvas');
+    sample.width=w;sample.height=h;
+    const g=sample.getContext('2d',{alpha:false})!;
+    for(const group of [2,3])liveFiles[group]!.forEach((_,index)=>{
+      renderLive(g,group,index,0,held!,live.state);
+      rememberArtwork(firstLive+group,index,sample);
+    });
+  }
+  if(bank>=firstLive){
+    if(bank===firstLive+3)phase=0;
+    refreshFX();
+  }
 });
-const hour=get('hour');
-hour.onclick=()=>cue(show,fullSet);
+function showCredit(){
+  live.credit.hidden=bank!==firstLive+4||slot<2||live.credit.options.length===1;
+}
+live.credit.onchange=()=>{
+  live.state.credit=live.credit.value;
+  live.credit.blur();refreshFX();
+};
 // A live insert should not cost the rest of the running order. Remember
 // both the score and the real time for works that use elapsed seconds.
 const returnSet=get('returnSet');
-let bookmark:{phase:number;elapsed:number;beat:number}|undefined;
+function stepMix(dir:number){
+  if(bank!==show)return;
+  const {starts}=mixes[slot]!;
+  const index=(position(starts,phase)+dir+starts.length)%starts.length;
+  cue(show,slot,starts[index]);
+}
+get('mixPrev').onclick=()=>stepMix(-1);
+get('mixNext').onclick=()=>stepMix(1);
+let bookmark:{slot:number;phase:number;elapsed:number;beat:number}|undefined;
 returnSet.onclick=()=>{
-  if(bookmark&&slot!==fullSet)cue(show,fullSet,bookmark.phase,bookmark.elapsed,bookmark.beat);
+  if(bookmark&&bank!==show)cue(show,bookmark.slot,bookmark.phase,bookmark.elapsed,bookmark.beat);
 };
-const thumbnails=new Map<number,HTMLCanvasElement>();
-function rememberArtwork(n:number,i:number){
-  const thumb=document.createElement('canvas');
-  thumb.width=96;thumb.height=54;
-  const g=thumb.getContext('2d',{alpha:false})!;
-  g.imageSmoothingQuality='high';
-  g.drawImage(stage,0,0,thumb.width,thumb.height);
-  thumbnails.set(n*10+i,thumb);
-}
-function selectEdition(i:number){
-  if(bank===show)cue(show,fullSet,i*sceneBeats*show);
-  else cue(Math.max(bank,0),firstEdition+i);
-}
-const editionButtons=Array.from({length:10},(_,i)=>{
-  const b=button('⇧'+(i+1)%10,'',()=>selectEdition(i));
-  get('editions').append(b);
-  return b;
-});
 function cue(n:number,k=0,start=0,seconds=0,resumeBeat=0) {
   const folder=Math.max(n,0);
   const collection=series[k-special];
-  const title=k===fullSet?'After Hours':k>=firstEdition?afterNames[folder]?.[k-firstEdition]:
-    k===spacingSlot?spacingFiles[n-2]:collection?(n===show?collection.title:collection.files[folder]):
-    k<5?(n===show?mixes[k]:sets[folder]?.[k]?.[0]):tools[folder]?.[k-5];
+  const files=liveFiles[n-firstLive];
+  const title=n===show?mixes[k]?.name:files?files[k]:k>=firstEdition?afterNames[folder]?.[k-firstEdition]:
+    k===spacingSlot?spacingFiles[n-2]:collection?collection.files[folder]:
+    k<5?sets[folder]?.[k]?.[0]:tools[folder]?.[k-5];
   if(!title)return;
-  if(slot===fullSet&&k!==fullSet){
-    bookmark={phase,elapsed,beat:phrasing.beat};
-    get('bookmark').textContent=String(1+Math.floor(phase/sceneBeats)).padStart(3,'0');
+  if(bank===show&&n!==show){
+    bookmark={slot,phase,elapsed,beat:phrasing.beat};
+    get('bookmark').textContent=String(1+position(mixes[slot]!.starts,phase)).padStart(3,'0');
   }
-  returnSet.hidden=!bookmark||k===fullSet;
-  get('next').hidden=k!==fullSet;
-  get('progress').classList.toggle('phrases',k>=firstEdition);
-  camera.show(n===lr);
+  returnSet.hidden=!bookmark||n===show;
+  get('next').hidden=n!==show;
+  get('progress').classList.toggle('phrases',!!files||k>=firstEdition);
   camera.setPaused(false);
   const enteringPress=n===pressBank&&bank!==n;
   bank=n; slot=k; phase=start; elapsed=seconds; paused=false; dirty=true; hover=selected=-1;
+  showCredit();
   // Cueing the press latches its ink for the next app. Changing files on
   // the press must still respect an explicit U-off or X.
   if(enteringPress&&!individual)common.active.add('U');
-  document.body.classList.toggle('performing',n>=0);
   get('hold').textContent='Pause';
-  selectors.forEach((el,j)=>el.classList.toggle('on',j===n));
-  const row=(secondary:boolean)=>{
-    const options=secondary?tools[folder]:labels[folder];
-    return (options??[]).map((name,j)=>{
-      const index=(secondary?5:0)+j;
-      const b=button((secondary?'⇧':'')+letters[j]!,name,()=>cue(folder,index));
-      b.title=secondary?name:sets[folder]?.[j]?.[0]??name;b.classList.toggle('on',index===k&&n>=0);
-      return b;
-    });
-  };
-  const extra=series.map(({key,id,label,title},i)=>{
-    const b=button(key,label,()=>cue(n<0?show:n,special+i));
-    b.id=id;b.title=title;b.classList.toggle('on',k===special+i);
-    return b;
-  });
-  get('cues').replaceChildren(...row(false),...extra);
-  const secondary=row(true);
-  if(spacingFiles[n-2]){
-    const kern=button('⇧K',n===2?'Kerning':'Roman Type',()=>cue(n,spacingSlot));
-    kern.classList.toggle('on',k===spacingSlot);
-    secondary.push(kern);
-  }
-  get('tools').replaceChildren(...secondary);
-  get('tools').hidden=n<0||!tools[n];
-  hour.classList.toggle('on',k===fullSet);
-  get('editionLabel').textContent=n===show?'Chapters':'64 beats';
-  editionButtons.forEach((b,i)=>{
-    const app=n===show?score[i*show]!.bank:folder;
-    const thumb=thumbnails.get(app*10+i);
-    if(thumb&&b.lastChild!==thumb)b.replaceChildren(b.firstChild!,thumb);
-    b.title=(n===show?'Chapter '+(i+1)+' · '+apps[app]+' / ':'')+afterNames[app]![i]!;
-    b.setAttribute('aria-label','Shift '+((i+1)%10)+' · '+b.title);
-    b.classList.toggle('on',k===firstEdition+i);
-  });
+  library.follow(n,k);
   delete screen.dataset.edition;
-  get('now').textContent=n<0?'Desktop':(n===show?'Mix':apps[n])+'   /   '+title;
+  delete screen.dataset.mixIndex;
+  get('now').textContent=n<0?'Desktop':(liveBanks[n-firstLive]??names[n])+'   /   '+title;
   screen.dataset.cue=String(n+1)+'-'+String(k+1);
   // Commit the new image in this input event. An rAF already queued for an
   // older timestamp must neither overwrite the cut nor advance it twice.
@@ -182,8 +130,24 @@ const plates=inks.map(([key,title],i)=>{
   get('plates').append(b);return b;
 });
 function clearEffects(){current().reset();black=false;refreshFX()}
-const cut=button('B','Blackout',()=>{black=!black;refreshFX()});
-rack.append(cut,button('X','Clear',clearEffects),button('⌫','Desktop',()=>cue(-1)));
+const cut=get('blackout'),panel=get('fxPanel'),fxToggle=get('fxToggle');
+cut.onclick=()=>{black=!black;refreshFX()};
+get('clearFX').onclick=clearEffects;
+get('desktop').onclick=()=>cue(-1);
+function showFX(open:boolean){
+  panel.hidden=!open;
+  fxToggle.classList.toggle('on',open);
+  fxToggle.setAttribute('aria-expanded',String(open));
+}
+fxToggle.onclick=()=>{
+  if(!get('sources').hidden)get('listen').click();
+  showFX(panel.hidden);
+};
+get('listen').addEventListener('click',()=>showFX(false));
+// Don't leave a mouse-clicked tab focused: Enter and Space are performance keys.
+deck.addEventListener('click',e=>{
+  if(e.detail&&e.target instanceof Element)e.target.closest('button')?.blur();
+});
 function refreshFX(restart=false,resumeBeat=0){
   const r=current();
   dirty=true;
@@ -205,11 +169,19 @@ function refreshFX(restart=false,resumeBeat=0){
     }
   });
   cut.classList.toggle('on',black);
+  cut.setAttribute('aria-pressed',String(black));
+  get('programState').textContent=black?'Black':paused?'Hold':'Live';
+  get('programState').classList.toggle('dark',black);
+  const count=get('fxCount'),active=switches.filter(b=>b.classList.contains('on'));
+  count.hidden=!active.length&&!individual;
+  count.textContent=(individual?'App ':'')+active.length;
+  fxToggle.title=scope.textContent+' · '+(active.map(b=>b.textContent).join(' / ')||'No effects');
   get('plates').hidden=bank!==pressBank&&!r.active.has('U');
   plates.forEach((el,j)=>el.classList.toggle('on',r.pass===j));
   if(window.macvjReady)frame(performance.now(),restart,true,resumeBeat);
 }
 function toggleDeck(show=deck.hidden){
+  if(!show)library.follow();
   deck.hidden=!show;reveal.hidden=show;
   document.body.classList.toggle('clean',!show);
 }
@@ -217,6 +189,7 @@ get('hide').onclick=()=>toggleDeck(false);
 reveal.onclick=()=>toggleDeck(true);
 get('pause').onclick=()=>{
   paused=!paused; camera.setPaused(paused); get('hold').textContent=paused?'Play':'Pause';
+  if(!black)get('programState').textContent=paused?'Hold':'Live';
 };
 get('full').onclick=async()=>{
   if(native?.fullscreen) return native.fullscreen.postMessage('');
@@ -242,34 +215,39 @@ get('tap').ondblclick=e=>e.preventDefault();
 get('tap').oncontextmenu=e=>{e.preventDefault();autoTempo()};
 get('tap').title='P to tap, O for auto tempo';
 window.addEventListener('keydown',e=>{
-  if(!window.macvjReady||e.metaKey||e.altKey||e.ctrlKey||e.isComposing)return;
+  if(!window.macvjReady||live.editor.open||e.metaKey||e.altKey||e.ctrlKey||e.isComposing)return;
   if(e.target instanceof HTMLSelectElement && !['Escape','Tab'].includes(e.key))return;
   if(e.target instanceof HTMLInputElement&&e.target.type==='range'&&e.key.startsWith('Arrow'))return;
   if(e.key==='Escape'){
-    toggleDeck(true); (document.activeElement as HTMLElement)?.blur();return;
+    toggleDeck(true);showFX(false);
+    if(!get('sources').hidden)get('listen').click();
+    library.follow();(document.activeElement as HTMLElement)?.blur();return;
   }
+  if(e.target instanceof HTMLButtonElement&&e.target.matches(':focus-visible')&&['Enter',' '].includes(e.key))return;
   if(e.repeat)return;
   const key=e.code.replace(/^(Key|Digit|Numpad)/,'');
+  const target=library.folder;
   const collection=series.findIndex(s=>s.code===key);
   // On a JIS keyboard "=" is Shift+Minus and the right-hand physical
   // key is "^". Support either the marking or the next key along the row.
   if(e.shiftKey&&key==='Enter')cue(show,fullSet);
   else if(e.shiftKey&&key==='Space'&&!returnSet.hidden)returnSet.click();
   else if(e.shiftKey&&key==='P')get('pace').click();
-  else if(e.shiftKey&&/^[0-9]$/.test(key))selectEdition((+key+9)%10);
+  else if(e.shiftKey&&key.length===1&&liveKeys.includes(key))cue(firstLive+liveKeys.indexOf(key));
+  else if(e.shiftKey&&/^[0-9]$/.test(key))library.selectEdition((+key+9)%10);
   else if(key==='Equal'||e.key==='=')cue(lr);
   else if(key==='Minus'||e.key==='-')cue(10);
   else if(/^[0-9]$/.test(key))cue((+key+9)%10);
   else if(key==='Enter')cue(show);
   else if(key==='Backspace')cue(-1);
-  else if(key==='K'&&e.shiftKey&&spacingFiles[bank-2])cue(bank,spacingSlot);
-  else if(collection>=0)cue(bank<0?show:bank,special+collection);
-  else if(bank===lr&&camera.key(e)){e.preventDefault();return}
-  else if(key.length===1&&letters.includes(key))cue(Math.max(0,bank),letters.indexOf(key)+(e.shiftKey?5:0));
-  else if((key==='ArrowRight'||key==='ArrowLeft')&&slot>=firstEdition){
+  else if(key==='K'&&e.shiftKey&&spacingFiles[target-2])cue(target,spacingSlot);
+  else if(collection>=0)cue(library.seriesFolder(),special+collection);
+  else if((bank===lr||target===lr)&&camera.key(e)){e.preventDefault();return}
+  else if(key.length===1&&letters.includes(key))cue(target,letters.indexOf(key)+(e.shiftKey&&target<firstLive?5:0));
+  else if((key==='ArrowRight'||key==='ArrowLeft')&&(bank===show||slot>=firstEdition)){
     const dir=key==='ArrowRight'?1:-1;
-    if(slot===fullSet)cue(show,fullSet,((Math.floor(phase/sceneBeats)+dir+score.length)%score.length)*sceneBeats);
-    else selectEdition((slot-firstEdition+dir+10)%10);
+    if(bank===show)stepMix(dir);
+    else cue(bank,firstEdition+(slot-firstEdition+dir+10)%10);
   }else if(key==='ArrowRight'||key==='ArrowLeft'){
     const n=Math.max(0,bank);
     const cycle=Array.from({length:5+(tools[n]?.length??0)},(_,j)=>j);
@@ -299,7 +277,10 @@ window.addEventListener('keydown',e=>{
 });
 function hit(e:MouseEvent) {
   const r=screen.getBoundingClientRect();
-  const x=(e.clientX-r.left)*w/r.width, y=(e.clientY-r.top)*h/r.height;
+  // object-fit keeps the entire desktop visible above the deck, including its Dock.
+  const scale=Math.min(r.width/w,r.height/h);
+  const x=(e.clientX-r.left-r.width/2)/scale+w/2;
+  const y=(e.clientY-r.top-r.height/2)/scale+h/2;
   const target=desktopHit(x,y);
   if(hover!==target.hovered||selected!==target.selected)dirty=true;
   hover=target.hovered;
@@ -343,6 +324,12 @@ function lightingFor(file:number,original:boolean,bank:number):Grade{
 }
 type LiveFrame=RenderInput & {active:boolean};
 function drawProgram(a:LiveFrame,bank:number,slot:number,phase:number,r:Rack){
+  if(bank>=firstLive){
+    setFilters(c,r,a,fxBeat,false,false,night&&r.active.has('U')?'paper':'original');
+    renderLive(c,bank-firstLive,slot,phase,a,live.state);
+    applyArtwork(c,0,0,w,h);
+    return;
+  }
   if(slot>=firstEdition){
     const item=slot===fullSet?score[Math.floor(phase/sceneBeats)]!:{bank,edition:slot-firstEdition};
     const press=item.bank===pressBank;
@@ -374,6 +361,7 @@ function drawProgram(a:LiveFrame,bank:number,slot:number,phase:number,r:Rack){
   else if(bank===0||bank>=4)drawMac(c,a,(bank===0?1:bank===4?4:7)+slot-5,phase);
   else draw(c,a,1+(bank-1)*5+slot-5,phase);
 }
+const motion=new MotionLevels();
 let held:LiveFrame|undefined;
 let last=performance.now()/1000, desktopBeat=0;
 function frame(time:number,cut=false,immediate=cut,resumeBeat=0) {
@@ -382,6 +370,7 @@ function frame(time:number,cut=false,immediate=cut,resumeBeat=0) {
   const dt=Math.min(.15,Math.max(0,t-last));
   last=t;
   const sound=readSound(t);
+  const levels=motion.tick(sound,dt);
   const step=phrasing.tick(sound,dt,manual,phase,paused,cut,resumeBeat);
   const bpm=phrasing.bpm;
   const sync=get('sync');
@@ -391,31 +380,32 @@ function frame(time:number,cut=false,immediate=cut,resumeBeat=0) {
     sync.dataset.mode=phrasing.sync;
   }
   if(!sync.hidden)sync.style.setProperty('--pulse',String(Math.exp(-6*(phrasing.beat%1))));
-  const beats=slot===fullSet?scoreBeats:slot>=firstEdition?sceneBeats:bank===show?(slot===4?fileCount*16:128):16;
+  const mix=bank===show?mixes[slot]:undefined;
+  const beats=mix?mix.beats:bank>=firstLive?duration(bank-firstLive,slot,live.state.artists.length):
+    slot>=firstEdition?sceneBeats:16;
   if(!paused){
     if(!cut)elapsed+=dt;
     phase=(phase+step.score)%beats;
     // The two drums repeat every eight beats, independently of cue restarts.
     fxBeat=(fxBeat+step.music)%8;
     const beat=phrasing.beat%1;
-    const a:RenderInput & {active:boolean}={...sound,w,h,t:elapsed,dt,bpm,beat:Math.floor(phrasing.beat),
-      intensity:.55+.4*sound.energy,beatPulse:phrasing.pulse(sound.onset),beatPhase:beat,
+    const a:RenderInput & {active:boolean}={...sound,...levels,w,h,t:elapsed,dt,bpm,beat:Math.floor(phrasing.beat),
+      intensity:.55+.4*levels.energy,beatPulse:phrasing.pulse(sound.onset),beatPhase:beat,
       barPhase:phrasing.beat%4/4,bar:Math.floor(phrasing.beat/4),palette:{bg:'#100c24',a:'#ff5b49',b:'#64ccef',c:'#fff9de'}};
     if(bank<0)desktopBeat+=dt*bpm/60;
     held=a;
   }
   if(held&&(!paused||dirty)){
-    if(slot===fullSet){
-      const step=Math.floor(phase/sceneBeats);
-      if(screen.dataset.edition!==String(step)){
-        const item=score[step]!;
-        const next=score[(step+1)%score.length]!;
-        screen.dataset.edition=String(step);
-        get('now').textContent=(step+1)+' / '+score.length+'   ·   '+apps[item.bank]+'   /   '+afterNames[item.bank]![item.edition];
-        get('next').textContent='Next   '+apps[next.bank]+'   /   '+afterNames[next.bank]![next.edition];
-        editionButtons.forEach((el,i)=>el.classList.toggle('on',i===item.edition));
+    if(mix){
+      const index=position(mix.starts,phase);
+      if(screen.dataset.mixIndex!==String(index)){
+        screen.dataset.mixIndex=String(index);
+        if(slot===fullSet)screen.dataset.edition=String(index);
+        get('now').textContent=mix.name+'   /   '+mix.titles[index];
+        get('next').textContent='Next   '+mix.titles[(index+1)%mix.titles.length];
         immediate=true;
       }
+      library.updateMix(index,phase);
     }
     // Only the document content is processed, even on a held frame.
     drawProgram(held,bank,slot,phase,current());
@@ -427,11 +417,6 @@ function frame(time:number,cut=false,immediate=cut,resumeBeat=0) {
   get('tempo').textContent=String(Math.round(bpm));
   if(get('rate').textContent!==phrasing.label)get('rate').textContent=phrasing.label;
   const progress=slot===fullSet?(phase%sceneBeats)/sceneBeats:phase/beats;
-  if(slot>=firstEdition){
-    const label=bank===show?'Ch. '+(Math.floor(phase/sceneBeats/show)+1):'64 beats';
-    const count=label+' · '+String(sceneBeats-Math.floor(phase%sceneBeats)).padStart(2,'0');
-    if(get('editionLabel').textContent!==count)get('editionLabel').textContent=count;
-  }
   get('playhead').style.transform='scaleX('+progress+')';
 }
 function animate(t:number){
@@ -447,31 +432,36 @@ if(native?.syphon) window.macvjTick=()=>{
 // Compile the actual materials, upload textures and build glyph caches on the
 // hidden stage. Never cue a bank, change live racks or open a device here.
 async function prepare(seed:LiveFrame){
+  await live.ready;
   const progress=get('loadText'), bar=get('loadBar');
   const jobs:[number,number][]=[];
-  for(let n=0;n<show;n++){
+  for(let n=0;n<=show;n++){
     const count=5+(tools[n]?.length??0);
     for(let k=0;k<count;k++)jobs.push([n,k]);
     series.forEach((_,j)=>jobs.push([n,special+j]));
     if(spacingFiles[n-2])jobs.push([n,spacingSlot]);
-    afterNames[n]!.forEach((_,i)=>jobs.push([n,firstEdition+i]));
+    afterNames[n]?.forEach((_,i)=>jobs.push([n,firstEdition+i]));
   }
+  jobs.push([show,fullSet]);
+  liveFiles.forEach((files,i)=>files.forEach((_,k)=>jobs.push([firstLive+i,k])));
   const rack=new Rack();
   // WebKit can suspend rAF before the first window is shown. Yield between
   // batches using tasks so the loading indicator and native event loop run.
   let yieldAt=0;
   for(const [index,[n,k]] of jobs.entries()){
     if(!index||performance.now()>=yieldAt||n===9&&k<4){
-      progress.textContent='Preparing '+names[n]+'    '+Math.round(100*index/jobs.length)+'%';
+      progress.textContent='Preparing '+(names[n]??liveBanks[n-firstLive])+'    '+Math.round(100*index/jobs.length)+'%';
       bar.style.transform='scaleX('+index/jobs.length+')';
       await new Promise(resolve=>setTimeout(resolve,index?8:32));
       yieldAt=performance.now()+38;
     }
-    drawProgram(seed,n,k,0,rack);
-    if(k>=firstEdition){
-      drawProgram(seed,n,k,23.4,rack);
-      rememberArtwork(n,k-firstEdition);
-    }
+    // Banquet E/R/T open on the same wordmark. Show the distinct object
+    // that emerges later in each thumbnail, without changing the live cue.
+    const preview=k===fullSet?sceneBeats*show*2+23.4:n===firstLive+4?[7,18,3.2,11,13.5][k]!:
+      n===show?[0,28,52,41,365][k]??8:0;
+    drawProgram(seed,n,k,preview,rack);
+    if(k>=firstEdition&&k!==fullSet)drawProgram(seed,n,k,23.4,rack);
+    rememberArtwork(n,k,stage);
   }
   // The press itself has two built-in plates. Prime the separate live filter
   // on an ordinary document, then revisit the three different exposure rigs.

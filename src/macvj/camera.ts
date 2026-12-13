@@ -100,6 +100,8 @@ export function setupCamera(open:()=>void,refresh:()=>void,play:()=>void) {
     if(first){
       clearTimeout(timer);
       photo=null;
+      // A camera started from the browser goes on air only when video arrives.
+      if(!enabled)open();
       controls();notice('');void enumerate();
       // A paused program otherwise keeps the original Fuji frame indefinitely.
       play();
@@ -225,7 +227,7 @@ export function setupCamera(open:()=>void,refresh:()=>void,play:()=>void) {
   }
 
   lens.onchange=()=>lens.blur();
-  start.onclick=()=>{if(enabled)requested?stop():void begin()};
+  start.onclick=()=>{if(!panel.hidden)requested?stop():void begin()};
   navigator.mediaDevices?.addEventListener('devicechange',()=>{if(enabled&&!requested&&!bridge)void enumerate()});
   snap.onclick=capture;
   movie.onclick=record;
@@ -242,11 +244,16 @@ export function setupCamera(open:()=>void,refresh:()=>void,play:()=>void) {
   window.addEventListener('pagehide',stop);
   return {
     setPaused:setLightroomPaused,
-    show(on:boolean){
-      if(enabled===on)return;
-      enabled=on;panel.hidden=!on;
-      if(!on){stop();return}
-      display();controls();void enumerate();
+    show(on:boolean,browsing:boolean){
+      const visible=on||browsing;
+      const opening=visible&&panel.hidden;
+      panel.hidden=!visible;
+      if(enabled!==on){
+        enabled=on;
+        if(on)display();
+        else stop();
+      }else if(!visible&&requested)stop();
+      if(opening){controls();void enumerate()}
     },
     key({key,code}:KeyboardEvent){
       // Prefer the printed symbol on JIS keyboards ("]" is Backslash).

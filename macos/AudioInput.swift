@@ -78,13 +78,18 @@ struct InputMeter {
     }
 }
 
-private enum InputEvent: Sendable {
+enum InputEvent: Sendable {
     case started(String), frame([String: Double]), error(String)
+}
+
+protocol AudioSource: Sendable {
+    func cancel()
+    func close()
 }
 
 // Session setup, sample delivery and teardown run on the same serial queue.
 // No preview output or playback connection. Only the five levels leave it.
-private final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
+private final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, AudioSource, @unchecked Sendable {
     private let queue: DispatchQueue
     private let send: @Sendable (InputEvent) -> Void
     private let session = AVCaptureSession()
@@ -134,6 +139,8 @@ private final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDeleg
             send(.started(device.localizedName))
         } catch { fail(error.localizedDescription) }
     }
+
+    func cancel() {}
 
     func close() {
         dispatchPrecondition(condition: .onQueue(queue))
@@ -185,7 +192,7 @@ private final class Capture: NSObject, AVCaptureAudioDataOutputSampleBufferDeleg
 final class AudioInput: NSObject, WKScriptMessageHandler {
     private let queue = DispatchQueue(label: "me.sayuno.MacVJ.audio", qos: .userInitiated)
     private weak var view: WKWebView?
-    private var capture: Capture?
+    private var capture: (any AudioSource)?
     private var generation = 0
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -195,6 +202,10 @@ final class AudioInput: NSObject, WKScriptMessageHandler {
         view = webView
         if command == "list" {
             queue.async { [weak self] in
+                if #available(macOS 14.2, *) {
+                    let apps = PlaybackSource.available().map { ["id": $0.id, "label": $0.label] }
+                    DispatchQueue.main.async { [weak self] in self?.post("apps", apps) }
+                }
                 let types: [AVCaptureDevice.DeviceType]
                 if #available(macOS 14, *) { types = [.microphone, .external] }
                 else { types = [.builtInMicrophone, .externalUnknown] }
@@ -207,9 +218,31 @@ final class AudioInput: NSObject, WKScriptMessageHandler {
         } else if command == "stop" {
             stop()
             post("stopped", "")
-        } else if command.hasPrefix("start:"), !CommandLine.arguments.contains("--smoke-test") {
+        } else if (command.hasPrefix("tap:") || command.hasPrefix("start:")),
+                  !CommandLine.arguments.contains("--smoke-test") {
             stop()
             let ticket = generation
+            let send: @Sendable (InputEvent) -> Void = { [weak self] event in
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.generation == ticket else { return }
+                    switch event {
+                    case .started(let label): self.post("started", label)
+                    case .frame(let levels): self.post("frame", levels)
+                    case .error(let message): self.stop(); self.post("error", message)
+                    }
+                }
+            }
+            if command.hasPrefix("tap:") {
+                guard #available(macOS 14.2, *) else {
+                    post("error", "Mac Audio requires macOS 14.2 or later.")
+                    return
+                }
+                let source = PlaybackInput(queue: queue, send: send)
+                let id = String(command.dropFirst(4))
+                capture = source
+                queue.async { source.start(id) }
+                return
+            }
             let id = String(command.dropFirst(6))
             Task { [weak self] in
                 let allowed = await AVCaptureDevice.requestAccess(for: .audio)
@@ -218,25 +251,19 @@ final class AudioInput: NSObject, WKScriptMessageHandler {
                     self.post("error", "Allow MacVJ in System Settings → Privacy & Security → Microphone.")
                     return
                 }
-                let source = Capture(queue: queue) { [weak self] event in
-                    DispatchQueue.main.async { [weak self] in
-                        guard let self, self.generation == ticket else { return }
-                        switch event {
-                        case .started(let label): self.post("started", label)
-                        case .frame(let levels): self.post("frame", levels)
-                        case .error(let message): self.stop(); self.post("error", message)
-                        }
-                    }
-                }
+                let source = Capture(queue: queue, send: send)
                 self.capture = source
                 self.queue.async { source.start(id) }
             }
         }
     }
 
-    private func stop() {
+    func stop() {
         generation += 1
-        if let previous = capture { queue.async { previous.close() } }
+        if let previous = capture {
+            previous.cancel()
+            queue.async { previous.close() }
+        }
         capture = nil
     }
 

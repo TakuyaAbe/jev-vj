@@ -13,59 +13,95 @@
   </div>
   <section id="deck" aria-label="Live controls">
     <header>
-      <strong><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff735d" d="M18 1c5 0 6 5 5 10 5-5 11-2 11 3 0 4-4 6-8 6 6 3 5 10 1 12-4 2-8-2-9-7-1 5-5 9-9 7-4-2-5-9 1-12-4 0-8-2-8-6 0-5 6-8 11-3-1-5 0-10 5-10Z"/><path fill="#2b2239" d="M15 13L24 18L15 23Z"/></svg>MacVJ</strong>
-      <div id="readout">
+      <button id="desktop" title="Desktop · Backspace" aria-label="Desktop"><svg viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff735d" d="M18 1c5 0 6 5 5 10 5-5 11-2 11 3 0 4-4 6-8 6 6 3 5 10 1 12-4 2-8-2-9-7-1 5-5 9-9 7-4-2-5-9 1-12-4 0-8-2-8-6 0-5 6-8 11-3-1-5 0-10 5-10Z"/><path fill="#2b2239" d="M15 13L24 18L15 23Z"/></svg><span>MacVJ</span></button>
+      <button id="goLive" title="Show the playing clip"><span id="programState">Live</span><span id="readout">
         <span id="now"></span>
         <span id="next" hidden></span>
-      </div>
-      <button id="returnSet" title="Return to the saved position in After Hours" hidden><kbd>⇧␣</kbd> Resume <span id="bookmark"></span></button>
+      </span></button>
       <button id="pace" title="Phrase speed · Auto, 1×, 2×, ½×"><kbd>⇧P</kbd> <span id="rate">Flow 1×</span></button>
       <button id="tap" title="Tap tempo P"><kbd>P</kbd> <span id="tempo">128</span> BPM</button>
       <button id="auto" hidden><kbd>O</kbd> Auto</button>
       <button id="pause"><kbd>␣</kbd> <span id="hold">Pause</span></button>
-      <button id="full" title="Full Screen F"><kbd>F</kbd> Full Screen</button>
-      <button id="hide">Hide <kbd>H</kbd></button>
+      <span class="divider"></span>
+      <button id="listen" aria-expanded="false" aria-controls="sources" title="Audio input · L">
+        <span id="meter"><i></i><i></i><i></i></span>Audio
+      </button>
+      <span id="sync" title="Tempo tracking" hidden></span>
+      <button id="fxToggle" aria-controls="fxPanel" aria-expanded="false" title="Show effects">
+        <svg viewBox="0 0 20 20"><path d="M2 6h3m4 0h9M2 14h9m4 0h3M5 3v6M15 11v6"/></svg>FX <span id="fxCount" hidden></span>
+      </button>
+      <button id="clearFX" title="Clear effects and blackout · X"><kbd>X</kbd> Clear</button>
+      <button id="blackout" title="Blackout · B" aria-pressed="false"><kbd>B</kbd> Blackout</button>
+      <span class="divider"></span>
+      <button id="out"><kbd>V</kbd> <span id="outputName"></span></button>
+      <button id="full" title="Full screen · F" aria-label="Full screen"><svg viewBox="0 0 20 20"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button>
+      <button id="hide" title="Hide controls · H" aria-label="Hide controls"><svg viewBox="0 0 20 20"><path d="m4 7 6 6 6-6"/></svg></button>
     </header>
     <div class="transport" id="progress"><i id="playhead"></i></div>
-    <nav id="banks" aria-label="Apps"></nav>
-    <div id="cues" aria-label="Files"></div>
-    <div id="editions" aria-label="After Hours">
-      <button id="hour" title="Play all 120 works · 60 minutes at 128 BPM"><kbd>⇧↵</kbd> After Hours</button>
-      <span id="editionLabel"></span>
+    <div id="library">
+      <nav id="pages" aria-label="Collections">
+        <button id="appsPage"><svg viewBox="0 0 20 20"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>Apps</button>
+        <button id="stagePage"><svg viewBox="0 0 20 20"><path d="M2 4h16v11H2zm8 11v3m-4 0h8"/></svg>Stage</button>
+        <button id="mixPage" title="Browse mixes · Enter plays Spring Studio"><svg viewBox="0 0 20 20"><path d="M2 5h15M2 10h8m-8 5h6m5-6 5 3.5-5 3.5Z"/></svg>Mix <kbd>↵</kbd></button>
+      </nav>
+      <div id="browser">
+        <div id="appBar">
+          <nav id="banks" aria-label="Apps"></nav>
+          <button id="toolsToggle" hidden aria-controls="tools" aria-expanded="false">Tools</button>
+        </div>
+        <nav id="live" aria-label="Stage" hidden>
+          <div id="liveBanks"></div>
+          <select id="stageCredit" aria-label="On-screen artist" title="Credit on Turntables, Bloom and Sake" hidden></select>
+          <button id="stageSetup">Logo &amp; Lineup…</button>
+        </nav>
+        <div id="camera" aria-label="Develop input" hidden>
+          <div class="cameraInfo"><span id="cameraState" role="status">Sample</span>
+            <button id="cameraSettings" hidden>Camera Settings…</button></div>
+          <button id="imageOpen">Open Photo</button>
+          <input id="photoFile" type="file" accept="image/*" hidden>
+          <select id="lens" aria-label="Camera"><option value="">Default Camera</option></select>
+          <button id="webcam" title="Show live video in Develop when the camera connects"><kbd>[</kbd> <span id="cameraAction">Start Camera</span></button>
+          <button id="shutter" title="Save original JPEG and hold in Develop"><kbd>]</kbd> Capture</button>
+          <button id="resumeLive">Go Live</button>
+          <button id="movie" title="Record ungraded video without audio"><kbd>\</kbd> <span id="rec">Record</span></button>
+          <button id="resetPhoto">Sample</button>
+        </div>
+        <div id="clips">
+          <div class="bin" id="cues" aria-label="Files"></div>
+          <div class="bin" id="tools" aria-label="Tools" hidden></div>
+        </div>
+        <div class="bin" id="editions" aria-label="64-beat clips" hidden></div>
+        <div id="mixSet" hidden>
+          <div id="mixStatus"><strong id="mixName"></strong><span id="editionLabel"></span></div>
+          <div id="mixTransport">
+            <button id="mixPrev" title="Previous clip · ←" aria-label="Previous clip"><svg viewBox="0 0 20 20"><path d="M4 4v12m12-12L7 10l9 6z"/></svg></button>
+            <button id="mixNext" title="Next clip · →" aria-label="Next clip"><svg viewBox="0 0 20 20"><path d="M16 4v12M4 4l9 6-9 6z"/></svg></button>
+            <button id="returnSet" title="Resume last mix · Shift+Space" hidden><kbd>⇧␣</kbd> Resume <span id="bookmark"></span></button>
+          </div>
+          <nav id="chapters" aria-label="Jump to scene"></nav>
+        </div>
+      </div>
     </div>
-    <div id="camera" aria-label="Tether" hidden>
-      <div class="cameraInfo"><span id="cameraState" role="status">Sample</span>
-        <button id="cameraSettings" hidden>Camera Settings…</button></div>
-      <button id="imageOpen">Open Photo</button>
-      <input id="photoFile" type="file" accept="image/*" hidden>
-      <select id="lens" aria-label="Camera"><option value="">Default Camera</option></select>
-      <button id="webcam"><kbd>[</kbd> <span id="cameraAction">Start Camera</span></button>
-      <button id="shutter" title="Save original JPEG and hold in Develop"><kbd>]</kbd> Capture</button>
-      <button id="resumeLive">Go Live</button>
-      <button id="movie" title="Record ungraded video without audio"><kbd>\</kbd> <span id="rec">Record</span></button>
-      <button id="resetPhoto">Sample</button>
+    <div id="fxPanel" hidden>
+      <div class="rack" id="fx"></div>
+      <div class="rack" id="plates" aria-label="Ink plates" hidden></div>
     </div>
-    <div class="rack" id="tools" aria-label="Tools"></div>
-    <div class="rack" id="fx"></div>
-    <div class="rack" id="plates" aria-label="Ink plates" hidden></div>
-    <footer>
-      <button id="listen"><kbd>L</kbd> Audio</button>
+    <div id="sources" hidden>
       <span id="status">No input</span>
-      <span id="sync" title="Tempo tracking" hidden></span>
-      <div id="meter" title="Bass · Mids · Highs"><i></i><i></i><i></i></div>
       <button id="mute"><kbd>M</kbd> Mute</button>
       <button id="stop">Stop</button>
-      <span class="spacer"></span>
-      <button id="out"><kbd>V</kbd> <span id="outputName"></span></button>
-    </footer>
-    <div id="sources" hidden>
       <button id="demo">Demo 128 BPM</button>
       <button id="open">Audio File</button>
       <button id="tabAudio" hidden title="Choose a playing tab and enable Share tab audio">Tab Audio</button>
       <input id="file" type="file" accept="audio/*" hidden>
+      <div id="appAudio" hidden>
+        <select id="audioApp" aria-label="Playback app"></select>
+        <button id="macAudio" title="Use audio from the selected app or all apps">Mac Audio</button>
+      </div>
       <select id="device" aria-label="Input Device"><option value="">Default Input</option></select>
       <button id="start">Start Input</button>
-      <button id="refresh" title="Reload devices">Refresh</button>
+      <button id="refresh" title="Reload input devices and playback apps">Refresh</button>
+      <span id="macAudioHint" role="status" hidden>Play audio in the selected app. Check System Audio Recording access for MacVJ, then retry.</span>
     </div>
     <div id="scrub" hidden>
       <span id="atTime">0:00</span>
@@ -75,6 +111,33 @@
     <div id="message" role="status" hidden></div>
   </section>
   <button id="reveal" hidden>Controls <kbd>H</kbd></button>
+  <dialog id="showEditor" aria-labelledby="showTitle">
+    <form id="showForm">
+      <strong id="showTitle">Stage · Logo &amp; Lineup</strong>
+      <label for="logoChoice">Logo</label>
+      <div class="brandRow">
+        <canvas id="logoPreview" width="216" height="92"></canvas>
+        <select id="logoChoice">
+          <option value="hina">HINA MATSURI</option>
+          <option value="club">OKACHI DOMINO CLUB</option>
+          <option value="banquet">電子音楽　映像大宴会</option>
+          <option value="custom" disabled>Imported Logo</option>
+        </select>
+        <button id="logoOpen" type="button">Import…</button>
+        <input id="logoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+      <small>PNG, JPEG or WebP · Transparent PNG recommended</small>
+      <label for="artists">Lineup</label>
+      <textarea id="artists" rows="7" maxlength="6000" placeholder="DJ | Name&#10;VJ | Name&#10;Name" spellcheck="false"></textarea>
+      <small>One name per line · Optional role before | · Up to 64 names<br>Leave blank to use festival titles.</small>
+      <div role="status" id="stageError"></div>
+      <div class="brandRow">
+        <span class="spacer"></span>
+        <button type="button" id="cancelShow">Cancel</button>
+        <button type="submit" class="on" id="saveShow">Save</button>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="/src/macvj/main.ts"></script>
 </body>
 </html>
