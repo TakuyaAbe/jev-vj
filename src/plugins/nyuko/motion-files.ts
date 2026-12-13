@@ -254,7 +254,7 @@ function goose(c:C,x:number,y:number,s:number,t:number,frame:number,col:string) 
   dot(c,99,-131,9,col);dot(c,96,-134,2,'#fff');
   c.restore();
 }
-function roto(c:C,b:number,a:RenderInput){
+function roto(c:C,b:number){
   const frame=floor(b*4),t=frame/4;
   box(c,0,0,928,522,'#faf9e9');
   const end=step(b,5,10);
@@ -270,13 +270,6 @@ function roto(c:C,b:number,a:RenderInput){
       const px=((j*179+t*(103+j*4))%1300)-200,py=115+411*hash(j+2)+44*sin(t+j);
       goose(c,px,py,.32+j%5*.061,t+j,frame,j%4?ink:'#ff210b');
     }
-  }
-  if(b>11){
-    box(c,0,0,928,522,'#e6fd11');
-    imprint(c,'鳥','900 400px '+gothic,200,42,528,431,'#fff');
-    goose(c,517,357,1.72+.075*a.beatPulse,t,frame,ink);
-    scratch(c,[671,132,732,91,756,97,801,48,799,81,895,59],red,11,frame,14);
-    label(c,'!?',775,190,109,red,900);
   }
   applyArtwork(c,0,0,928,522);
   if(b<6.2){

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
+import { mixStore } from './scripts/mix-store';
 
 const ENDPOINT = 'https://api.typesafe.ai/v1/systemone';
 const MODEL = process.env.JEV_MODEL ?? 'jev-latest';
@@ -98,7 +99,7 @@ function spotifyNowPlaying(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [jevProxy(), spotifyNowPlaying()],
+  plugins: [mixStore(), jevProxy(), spotifyNowPlaying()],
   resolve: { dedupe: ['three'] },
   build: { rollupOptions: { input: { main: 'index.html', kv: 'kv.html', macvj: 'macvj.html' } } },
   server: { host: '127.0.0.1', fs: { allow: ['.', process.env.HOME ?? '/'] } },

@@ -134,11 +134,23 @@ try {
     await press('1234567890-='[i]??'Enter')
     assert.equal(await cue(),(i+1)+'-1')
     await pageIs(i===12?'mixPage':'appsPage')
-    assert.equal(await p.locator('#cues button:visible').count(),i===12?9:8)
+    const spacing=i===2||i===3
+    assert.equal(await p.locator('#cues button:visible').count(),i===12?9:8+extra+Number(spacing))
     assert.equal(await p.locator('#editions button:visible canvas').count(),i===12?0:10)
     assert.equal(await p.isVisible('#hour'),i===12)
-    const spacing=i===2||i===3
-    assert.equal(await p.locator('#tools button').count(),extra+Number(spacing))
+    if(i===4){
+      await p.locator('#cues button').filter({hasText:'Multiplayer'}).click()
+      assert.equal(await cue(),'5-6')
+      assert(await p.isVisible('#editions'))
+      await press('r')
+      assert.equal(await cue(),'5-4')
+      await press('Shift+q')
+      assert.equal(await cue(),'5-6')
+      await press('ArrowLeft')
+      assert.equal(await cue(),'5-13')
+      await press('ArrowRight')
+      assert.equal(await cue(),'5-6')
+    }
     for(let j=0;j<5+extra;j++){
       await press((j>=5?'Shift+':'')+'qwert'[j%5])
       await next()
@@ -146,6 +158,12 @@ try {
       if(i===12)await checkMix(j,0)
     }
     await press('ArrowRight')
+    if(!extra&&i<12){
+      for(const k of [11,12,13]){
+        assert.equal(await cue(),(i+1)+'-'+k)
+        await press('ArrowRight')
+      }
+    }
     if(spacing){
       assert.equal(await cue(),(i+1)+'-14')
       await press('ArrowRight')
@@ -156,14 +174,13 @@ try {
       await press('Shift+k')
       await next()
       assert.equal(await cue(),(i+1)+'-14')
-      assert.equal(await p.locator('#tools .on').count(),1)
+      assert.equal(await p.locator('#cues .on').count(),1)
       assert.equal(await p.locator('#fx [data-key=U].on').count(),0)
       await press('k')
       assert.match(await p.locator('#plates .on').innerText(),/Blue/)
       await press('x')
       await press('q')
-      await p.click('#toolsToggle')
-      await p.locator('#tools button').last().click()
+      await p.locator('#cues [data-slot="13"]').click()
       assert.equal(await cue(),(i+1)+'-14')
     }
     for(const [index,key] of ['c',',','.'].entries()){
@@ -221,7 +238,7 @@ try {
     await p.click('#goLive')
     assert(await p.isVisible('#banks'))
     assert(await p.isHidden('#liveBanks'))
-    assert.equal(await p.locator('#cues button:visible').count(),8)
+    assert.equal(await p.locator('#cues button:visible').count(),14)
     assert.deepEqual(await p.locator('#cues button').allTextContents(),clips)
     assert.deepEqual(await p.locator('#editions button:visible').allTextContents(),extras)
     await checkHold()
@@ -238,14 +255,9 @@ try {
     assert(await p.isVisible('#editions'))
     assert(await p.isHidden('#chapters'))
     assert(await p.isHidden('#hour'))
-    assert(await p.isHidden('#tools'))
-    await p.click('#toolsToggle')
-    assert(await p.isVisible('#tools'))
-    assert(await p.isHidden('#cues'))
-    assert(await p.isHidden('#editions'))
-    await checkHold()
-    await p.click('#toolsToggle')
-    assert(await p.isHidden('#tools'))
+    assert.equal(await p.locator('#toolsToggle').count(),0)
+    assert(await p.isVisible('#cues button[data-slot="5"]'))
+    assert(await p.isVisible('#cues button[data-slot="0"]'))
     assert(await p.isVisible('#cues'))
     assert(await p.isVisible('#editions'))
     await checkHold()
@@ -368,7 +380,7 @@ try {
     assert.equal(await edition(),'12')
     await p.click('#hour')
     assert.equal(await edition(),'0')
-    console.log('Safe deck browsing, return to live, tool and FX panels, app clips, themes and chapter cuts OK')
+    console.log('Safe deck browsing, return to live, unified app clips, FX panel, themes and chapter cuts OK')
   }
   {
     // Read the same instant of a cut each time, before rAF can move any artwork.

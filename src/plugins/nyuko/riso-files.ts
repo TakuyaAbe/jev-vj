@@ -1,7 +1,7 @@
 import type { RenderInput } from '../../types';
 import { applyArtwork } from './artwork';
 import {extraDrums,primeSorts} from './after-drums';
-import { box, dot, ellipse, fill, gothic, grotesk, label, line, mincho, points, ramp, TAU, type, type C } from './print-tools';
+import { box, dot, ellipse, fill, grotesk, label, line, mincho, points, ramp, TAU, type, type C } from './print-tools';
 
 export const risoFiles = [
   ['白桃標本','果皮の粒と葉脈を、異なる角度の二枚の網点で刷り出す。'],
@@ -158,10 +158,8 @@ const mochi:Plate=(c,k,b,a,col)=>{
   waver(c,[-47,top+168,1,top+182+24*cos(t*PI),51,top+159],col,13,f);
   c.restore();
   if(k){
-    type(c,'のびる',91,82,385,86,col,gothic,900);
     for(let j=0;j<6;j++)waver(c,[1241+j*43,157,1270+j*43,73],col,9,f);
   }else{
-    type(c,'餅',1295,606,206,196,col,gothic,900);
     waver(c,[84,782,127,747,176,782,210,738,259,765,315,757],col,14,f);
   }
 };

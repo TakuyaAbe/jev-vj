@@ -240,11 +240,6 @@ function gravity(c:C,b:number,a:RenderInput) {
     }
   }
   c.restore();
-  if(b>=12)for(let k=0;k<3;k++) {
-    const p=step(b,12+k*.23,13.1+k*.23);
-    const left=805+16*Math.sin(b*2+k)+a.mid*18;
-    imprint(c,'無重力'[k]!, '800 220px '+mincho,left+480*(1-p),24+177*k,338,167,'#eff5ff');
-  }
 }
 
 // Six unrolled rectos, never regenerated during camera motion.
@@ -377,14 +372,13 @@ function preflight(c: C, b: number, a: RenderInput) {
   rect(c,0,0,W,H,'#767574');
   crop(c, 108, 67, 1032, 610);
   rect(c, 102, 61, 1044, 622, bad ? '#ff90bb' : mint);
-  const cols=bad ? ['入稿','前夜'] : ['エラー','なし'];
+  const cols=['入稿','前夜'];
   for(const [j,line] of cols.entries()) {
     const height=504/line.length, x=640-j*412;
     for(let k=0;k<line.length;k++) {
       const hit=bad ? 0 : 110*(1-step(b,12,12.42+(k+3*j)*.11));
       const y=122+height*k;
-      if (line[k]==='ー') rect(c,x+159,y,68,height-12,ink);
-      else imprint(c,line[k]!, '900 240px '+gothic,x+hit,y,383-hit,height-15,ink);
+      imprint(c,line[k]!, '900 240px '+gothic,x+hit,y,383-hit,height-15,ink);
     }
   }
   for(const x of [195,1045])rect(c,x,101,7,536,ink);

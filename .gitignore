@@ -15,6 +15,8 @@ video/public/fonts
 video/public/audio
 video/.venv
 video/.capture-frames
+output/playwright/
+.mixes.json.tmp
 .DS_Store
 
 # Blender intermediate render frames (regenerate with blender/hina_pizza.py --anim)

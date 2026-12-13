@@ -163,8 +163,6 @@ const cat:Art=(c,j,b,a)=>{
   scribble(c,[-26,42,-17,81,3,89,24,74,27,40,-26,42],f,6);
   c.fillStyle='#ff4832';c.fill();
   c.restore();
-  label(c,['締切前','人手不足','猫の手','猫手不足'][j]!,29,37,37,black,900);
-  label(c,'× '+count,926,46,55,black,900,'right');
   grain(c,.084);
 };
 

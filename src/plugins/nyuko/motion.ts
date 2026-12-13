@@ -347,8 +347,9 @@ function queue(c:C,b:number,a:RenderInput) {
       c.save();c.translate(r*cos(angle),r*sin(angle));c.rotate(angle+PI/2);
       doll(c,0,-315*scale,scale);c.restore();
     }
-    dot(c,0,0,144+15*a.beatPulse,'#ff304f');
-    imprint(c,'完了','900 166px "Hiragino Sans", sans-serif',-109,-57,218,111,cream);
+    const radius=144+15*a.beatPulse;
+    dot(c,0,0,radius,'#ff304f');
+    doll(c,0,-radius*.72,radius*.72/315);
   }
   applyArtwork(c,-464,-261,928,522);
   c.restore();

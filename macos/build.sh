@@ -35,8 +35,8 @@ cat > "$plist" <<PLIST
   <key>CFBundleExecutable</key><string>MacVJ</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleShortVersionString</key><string>1.6.1</string>
-  <key>CFBundleVersion</key><string>9</string>
+  <key>CFBundleShortVersionString</key><string>1.7</string>
+  <key>CFBundleVersion</key><string>10</string>
   <key>NSAudioCaptureUsageDescription</key><string>Use playback from the selected app or all apps to animate visuals to the beat. No audio is saved.</string>
   <key>NSCameraUseContinuityCameraDeviceType</key><true/>
   <key>NSCameraUsageDescription</key><string>Show live video in Lightroom. Capture and Record save photos and silent movies in Pictures/MacVJ.</string>
@@ -62,7 +62,8 @@ plutil -lint "$plist"
 
 for arch in arm64 x86_64; do
   xcrun swiftc -swift-version 6 -O -module-cache-path "$stage/cache" \
-    -target "$arch-apple-macosx12.0" "$src/main.swift" "$src/AudioInput.swift" "$src/PlaybackInput.swift" "$src/CameraInput.swift" "$src/SyphonOutput.swift" -o "$stage/$arch"
+    -target "$arch-apple-macosx12.0" "$src/main.swift" "$src/AudioInput.swift" "$src/PlaybackInput.swift" \
+    "$src/CameraInput.swift" "$src/SyphonOutput.swift" "$src/MixStore.swift" -o "$stage/$arch"
 done
 xcrun lipo -create "$stage/arm64" "$stage/x86_64" -output "$bin/MacVJ"
 codesign --force --sign - --timestamp=none "$app"

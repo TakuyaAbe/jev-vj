@@ -72,12 +72,15 @@ button:not(#desktop) svg{fill:none;stroke:currentColor;stroke-width:1.6;stroke-l
 #pages button.on,#banks button.on,#liveBanks button.on{background:#344764;color:#d6e7ff;box-shadow:inset 0 0 0 1px #5979a8}
 #browser{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 #mixPage kbd{margin-left:auto}
-#appBar{display:flex;gap:5px}
-#banks{display:grid;flex:1;min-width:0;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
-#toolsToggle{color:#c5c9d5;min-width:68px}
-#toolsToggle.on{background:#344764;color:#d6e7ff}
+#banks{display:grid;min-width:0;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
 #browser[data-page=apps] #cues,#editions{--thumb:clamp(39px,6.6vh,73px);--caption:18px}
 #browser[data-page=apps]{gap:4px}
+@media(max-width:1130px){
+  #browser[data-page=apps] #cues:has(button:nth-child(11)){
+    grid-auto-flow:row;grid-template-columns:repeat(7,minmax(0,1fr));--thumb:clamp(32px,5.8vh,58px)
+  }
+  #browser[data-page=apps] #cues:has(button:nth-child(11)):not(:has(button:nth-child(13))){grid-template-columns:repeat(6,minmax(0,1fr))}
+}
 #browser[data-page=apps] #camera{margin:0;border:0;padding:3px 0}
 #browser[data-page=mix] #clips{--thumb:clamp(52px,9.6vh,100px)}
 #banks button,#live button{gap:4px;border:0;background:#27292e;color:#cbced7;padding:0 3px;min-height:24px;font-size:11px}
@@ -194,7 +197,6 @@ body.clean #program{cursor:none}
   #pages button{font-size:10px;padding-inline:4px;gap:4px}
   #banks{gap:2px}
   #banks button{padding:0 1px}
-  #toolsToggle{min-width:53px;padding-inline:4px;font-size:10px}
   #mixStatus{flex-basis:81px}
   #mixSet,#chapters{gap:3px}
   #mixTransport button{padding-inline:5px}
@@ -235,11 +237,93 @@ body.clean #program{cursor:none}
   #deck{max-height:70vh}
   header{padding:3px 0}
   #browser,.bin{gap:3px}
-  #browser[data-page=apps] #cues,#editions{--thumb:26px}
+  #browser[data-page=apps] #cues,#browser[data-page=apps] #cues:has(button:nth-child(11)),#editions{--thumb:26px}
   #mixSet button{height:26px}
 }
 @media(max-width:615px){
   #library{display:block}#pages{display:flex;margin:4px 0;border:0}#pages button{flex:1}
   #banks{grid-template-columns:repeat(5,minmax(0,1fr))}
   #liveBanks kbd{display:none}
+}
+
+/* Show saved sets below the nine presets, even on a first launch. */
+#browser[data-page=mix] #cues{grid-auto-flow:row;grid-template-columns:repeat(9,minmax(0,1fr));max-height:calc(2 * var(--thumb) + 56px);overflow:auto;scrollbar-width:thin}
+#browser[data-page=mix] .bin kbd:empty{display:none}
+#mixStatus,#mixName{min-width:0}
+#mixName{overflow:hidden;text-overflow:ellipsis}
+#mixActions{display:flex;gap:4px}
+#mixActions button{min-height:32px}
+#newMix{color:#a6ebd8;border-color:#79e6c742;background:#25443e}
+#newMix:hover{background:#315c53}
+#mixEditor{
+  display:none;--rule:#ffffff16;--green:#8ae7cb;color:#f6f6f8;
+  background:#202126;padding:0;border:1px solid #54555f;border-radius:12px;
+  width:min(1000px,96vw);height:min(680px,91vh);max-height:none;max-width:none;
+  box-shadow:0 22px 86px #000b;font-size:13px
+}
+#mixEditor[open]{display:grid;grid-template-rows:auto 1fr auto}
+#mixEditor::backdrop{background:#04060ac9}
+#mixEditor input,#mixEditor select{
+  border:1px solid #45464f;border-radius:5px;color:#f2f2f6;background:#16171c;
+  padding:6px 8px;min-width:0;font:inherit;user-select:text;-webkit-user-select:text
+}
+#mixEditor input:focus,#mixEditor select:focus-visible{outline:2px solid #75a4e6;outline-offset:-1px}
+#mixEditor input:invalid{border-color:#ff876a}
+#mixEditor button:enabled:hover{background:#ffffff1e}
+.mixTop,.mixFooter,.mixBar,.mixLegend{display:flex;align-items:center;gap:8px}
+.mixTop,.mixFooter{padding:13px 16px;background:#26272e}
+.mixTop{border-bottom:1px solid var(--rule)}
+#mixHeading{font-size:16px;letter-spacing:-.3px;margin-right:8px}
+#mixChoice{max-width:320px;margin-right:auto}
+#deleteMix{color:#ffad9a}
+.mixPanes{display:grid;grid-template-columns:40% 60%;min-height:0}
+.mixPanes section{display:flex;flex-direction:column;padding:14px 12px 0;min-width:0;min-height:0}
+.mixPanes section+section{border-left:1px solid var(--rule);background:#191a1f}
+.mixBar{height:32px}
+#mixSearch,#mixTitle{flex:1;width:0}
+#mixEditor #mixTitle{font-size:14px;font-weight:600}
+#mixGroup{flex:0 1 42%}
+#mixLength,.mixLegend,#mixPath{font-size:11px;color:#b2b6c3;font-variant-numeric:tabular-nums}
+#mixLength{color:var(--green);font-family:ui-monospace,monospace}
+.mixLegend{justify-content:space-between;margin:12px 3px 7px}
+.mixLegend strong{font-size:12px;color:#dbdce4;font-weight:500}
+.mixPanes section+section .mixLegend span{margin-right:104px}
+#mixSources,#mixOrder{overflow:auto;overscroll-behavior:contain;min-height:0;margin:0;padding:0 0 10px;scrollbar-width:thin}
+#mixSources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:8px}
+#mixSources button{border:0;padding:0;overflow:hidden;text-align:left;position:relative;background:#2c2d35}
+#mixSources button:hover::after{content:'+';position:absolute;right:4px;top:4px;font:500 18px/22px system-ui;width:22px;background:#151823de;text-align:center;border-radius:50%}
+#mixSources canvas{display:block;width:100%;aspect-ratio:16/9}
+#mixSources span,#mixOrder span,#mixEditor small{
+  display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+#mixSources span{font-size:11px;padding:5px 7px}
+#mixEditor small{font-size:10px;margin-top:2px;color:#a7aab7}
+#mixOrder li{
+  display:grid;align-items:center;grid-template-columns:27px 74px minmax(0,1fr) 62px repeat(3,26px);
+  gap:5px;padding:6px 4px;border-top:1px solid var(--rule);font-size:12px
+}
+#mixOrder li:hover{background:#ffffff06}
+#mixOrder li.target{box-shadow:0 -2px var(--green)}
+#mixOrder b{color:#a0a4b4;font:12px ui-monospace,monospace;text-align:center;cursor:grab;-webkit-user-drag:element}
+#mixOrder canvas{width:100%;border-radius:3px}
+#mixOrder span{padding-inline:5px}
+#mixOrder input{font-variant-numeric:tabular-nums;text-align:center;padding:5px 1px}
+#mixOrder button{padding:0;border:0;min-height:26px;background:transparent;color:#cdd1dc;font-size:15px}
+#mixOrder button[data-action=remove]{font-size:18px;color:#efafa0}
+#mixEmpty{margin:auto;text-align:center;color:#acaebb}
+.mixFooter{border-top:1px solid var(--rule);font-size:12px}
+#mixError{flex:1;font-size:11px;color:#ffb5a9}
+#saveMix{padding:6px 18px;font-weight:600;color:#09271f;background:var(--green)}
+#mixEditor #saveMix:enabled:hover{background:#acffe6}
+@media(max-width:880px){
+  #mixActions{flex-direction:column;gap:2px}
+  #mixActions button{min-height:19px;font-size:10px;padding:0 4px}
+  #browser[data-page=mix] #cues{grid-template-columns:repeat(9,minmax(0,1fr))}
+  #mixSources{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #mixOrder li{grid-template-columns:19px 46px minmax(0,1fr) 46px repeat(3,21px);gap:2px}
+  .mixPanes section+section .mixLegend span{margin-right:74px}
+  .mixPanes section{padding:8px 6px 0}
+  .mixTop,.mixFooter{padding:7px}
+  #mixLength{max-width:75px}
+  #mixEditor{font-size:11px}
 }

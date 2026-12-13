@@ -620,11 +620,12 @@ export function controls(c:C,i:number,b:number,count:number){
     pointer(c,634+41*(floor(b*2)%9),762,b%1<.25);
   }
   if(i===3){
-    const text=muted?'Your microphone is muted':'あー、聞こえますか？';
-    box(c,433,699,352,52,'#25262af2',10);
-    symbol(c,0,463,725,.72,muted?'#ff837b':blue,muted);
-    label(c,text,623,725,muted?15:19,white,440,'center');
-    pointer(c,589,842,b>7.7&&b<8.3);
+    if(muted){
+      box(c,433,699,352,52,'#25262af2',10);
+      symbol(c,0,463,725,.72,'#ff837b',true);
+      label(c,'Your microphone is muted',623,725,15,white,440,'center');
+    }
+    if(b<8.3)pointer(c,589,842,b>7.7);
   }
   if(i===4||i===1)pointer(c,i===4?908:851,849,b%1<.14);
 }

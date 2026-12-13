@@ -19,6 +19,8 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         config.userContentController.add(camera, name: "cameraInput")
         config.userContentController.add(audio, name: "audioInput")
         config.userContentController.add(syphon, name: "syphon")
+        config.userContentController.addScriptMessageHandler(MixStore(document: document, testing: testing),
+                                                               contentWorld: .page, name: "mixStore")
         if #available(macOS 14, *) {
             // Keep drawing when the operator switches to the DJ application.
             config.preferences.inactiveSchedulingPolicy = .none
@@ -31,7 +33,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: width * 9 / 16),
                           styleMask: [.titled, .closable, .resizable, .miniaturizable],
                           backing: .buffered, defer: false)
-        window.title = "MacVJ 1.6.1"
+        window.title = "MacVJ 1.7"
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 640, height: 360)
         window.backgroundColor = .black
@@ -210,7 +212,7 @@ final class Player: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUID
           const buttons = document.querySelectorAll('#banks button')
           buttons[\(bank)].click()
           if (\(index) >= 98) document.querySelectorAll('#editions button')[(\(index) - 98) % 10].click()
-          else if (\(index) >= 96) document.querySelector('#tools button:last-child').click()
+          else if (\(index) >= 96) document.querySelector('#cues button[data-slot=\"13\"]').click()
           else document.querySelectorAll('#cues button')[\(slot)].click()
           if (\(index) === 0) document.querySelector('#fx [data-key=U]').click()
           window.macvjTick()

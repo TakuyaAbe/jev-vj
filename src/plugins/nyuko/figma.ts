@@ -235,14 +235,6 @@ function shared(c:C,b:number,a:RenderInput) {
   label(c,'03 / 03',1091,123,19,type,800,'right');
   label(c,'桃　の　節　句',453,745,18,type,700);
   label(c,'M  O  M  O',1091,745,15,type,800,'right');
-  if(b>12.5){
-    const f=step(b,12.5,13);
-    c.save(); c.translate(796,540); c.scale(f,f);
-    box(c,0,0,347,107,'#19191c',16);
-    label(c,'匿名の女雛',24,28,16,'#ff7b9d',650);
-    label(c,'これ、誰が動かした？',24,69,29,'white',700);
-    c.restore();
-  }
   for(let k=count-1;k>=0;k--){
     const phi=(k*71%180)/180*tau-Math.PI/2;
     const t=phi+b*.48+sin(k*2.7);
@@ -253,7 +245,6 @@ function shared(c:C,b:number,a:RenderInput) {
     const y=425+mix((92+arrive*186+89*cos(k*3+b))*sin(t),r*sin(phi),p);
     remote(c,x,y,k,mix(1.13,.82+.11*a.high,p),p*(phi-.77),k<9&&b<8);
   }
-  if(b>12.6)remote(c,777,489+16*sin(2*b),0,1.1,0);
 }
 
 const motif=['ひ','な','ま','つ','り','扇','三','月','三','日','桃','03','桃','03','桃'];
@@ -310,10 +301,6 @@ function reflow(c:C,b:number,a:RenderInput) {
   const end=x+width;
   node(c,end,415,blue,7);
   cursor(c,end,415,p>0&&p<1);
-  if(b>11.64&&b<12.95){
-    box(c,end-175,459,249,57,black,9);
-    label(c,'ここだけ固定幅で',end-50,487,23,'white',600,'center');
-  }
 }
 
 function launch(c:C,r:number) {

@@ -2,14 +2,14 @@ import {sets,series,spacingFiles} from '../plugins/nyuko/catalog';
 import {apps} from '../plugins/nyuko/desktop';
 import {liveKeys,liveBanks,liveFiles} from './stage';
 import {afterNames} from './after-hours';
-import {mixes,show,special,spacingSlot,firstEdition,fullSet,position} from './mix';
+import {mixes,show,special,spacingSlot,firstEdition,fullSet,position,firstLive,tools,mixSlots,mixId,sources,type Mix} from './mix';
 import {get} from './sound';
 
 // Bank numbers are physical positions. Within every bank the top row of
 // letter keys cues an action. Pressing the same key again is a hard cut.
 export const letters='QWERT';
 export const names=[...apps.slice(0,12),'Mix'];
-export const firstLive=show+1;
+
 const labels=[
   ['Preview','Tags','Send Files','Columns','Night Tide'],
   ['Shadows','First Light','Dew','Orbit','Halftone Eye'],
@@ -23,17 +23,7 @@ const labels=[
   ['Matrix','Lens','Darkroom','Minamimon','Specimen'],
   ['Glass','UFO','Cat Paws','Chrome','Abyss'],
   ['Bleach','Sakura','Red Filter','Light Leak','Solarize'],
-  [0,1,2,3,4].map(k=>mixes[k]!.name),
 ];
-export const tools=[
-  ['Nested Folders','Clean Up','Empty Trash'],
-  ['Duplicate','Marquee','Transparency','Visibility','History'],
-  ['Direct Select','Align','Blend','Outline','Pathfinder'],
-  ['Overset','Tracking','Baseline Grid','Spreads','Preflight'],
-  ['Multiplayer','Auto Layout','Prototype'],
-  ['Keyframes','Easy Ease','Render Queue'],
-];
-
 export const button=(key:string,title:string,act:()=>void)=>{
   const el=document.createElement('button'),cap=document.createElement('kbd');
   cap.textContent=key; el.append(cap,' '+title);
@@ -43,8 +33,7 @@ export const button=(key:string,title:string,act:()=>void)=>{
 // Every clip gets a distinct still. Keep preview canvases separate from the
 // drawing surface so browsing never writes to Program or sends a Syphon cut.
 const stills=new Map<string,HTMLCanvasElement>();
-export function rememberArtwork(n:number,k:number,source:HTMLCanvasElement){
-  const key=n+'-'+k;
+export function rememberArtwork(n:number,k:number,source:HTMLCanvasElement,key=n+'-'+k){
   const thumb=stills.get(key)??document.createElement('canvas');
   thumb.width=208;thumb.height=117;
   const g=thumb.getContext('2d',{alpha:false})!;
@@ -52,16 +41,23 @@ export function rememberArtwork(n:number,k:number,source:HTMLCanvasElement){
   g.drawImage(source,0,0,thumb.width,thumb.height);
   stills.set(key,thumb);
 }
+export function thumbnail(id:string){
+  const {bank,slot}=sources.get(id)!;
+  const original=stills.get(bank===show?id:bank+'-'+slot);
+  const copy=document.createElement('canvas');
+  copy.width=208;copy.height=117;
+  if(original)copy.getContext('2d')!.drawImage(original,0,0);
+  return copy;
+}
 
-const isTool=(k:number)=>k>=5&&k<special||k===spacingSlot;
 const pageFor=(bank:number)=>bank===show?'mix':bank>=firstLive?'stage':'apps';
 
-export function setupLibrary(cue:(n:number,k?:number,b?:number)=>void,onBrowse:(folder:number)=>void){
+export function setupLibrary(cue:(n:number,k?:number,b?:number,mix?:Mix)=>void,onBrowse:(folder:number)=>void){
   // Browsing only moves the folder. A cut also updates the playing clip.
   let playing=-1,slot=0,folder=0,stageFolder=firstLive,appFolder=0;
-  let toolView=false,mixSlot=0,rendered=-1,desktopKeys=false;
+  let mixSlot=0,rendered=-1,desktopKeys=false;
   const pages={apps:get('appsPage'),stage:get('stagePage'),mix:get('mixPage')};
-  const cues=get('cues'),secondary=get('tools'),toggle=get('toolsToggle'),editions=get('editions');
+  const cues=get('cues'),editions=get('editions');
   const goLive=get('goLive'),browser=get('browser');
   const tiles=new Map<number,HTMLButtonElement>();
   const selected=(el:HTMLButtonElement,on:boolean)=>{
@@ -78,22 +74,24 @@ export function setupLibrary(cue:(n:number,k?:number,b?:number)=>void,onBrowse:(
   });
   const strip=get('chapters'),counter=get('editionLabel'),mixName=get('mixName');
   let chapterButtons:HTMLButtonElement[]=[];
+  let displayed:Mix|undefined;
   let activeChapter=-1,lastIndex=-1;
   function jumpChapter(k:number,i:number){
-    const mix=mixes[k]!,index=mix.chapters[i];
-    if(index!==undefined)cue(show,k,mix.starts[index]!);
+    const mix=folder===show?displayed!:mixes[k]!,index=mix.chapters[i];
+    if(index!==undefined)cue(show,k,mix.starts[index]!,mix);
   }
   function selectEdition(i:number){
     if(folder===show)jumpChapter(mixSlot,i);
     else if(folder>=firstLive)jumpChapter(fullSet,i);
     else cue(folder,firstEdition+i);
   }
-  function showMix(k:number){
-    if(k===mixSlot&&chapterButtons.length)return;
+  function showMix(k:number,mix=mixes[k]!){
+    if(k===mixSlot&&displayed===mix)return;
     mixSlot=k;
+    displayed=mix;
     activeChapter=lastIndex=-1;
-    const mix=mixes[k]!;
     mixName.textContent=mix.name;
+    mixName.title=mix.name;
     counter.textContent=mix.titles.length+' clips';
     strip.setAttribute('aria-label',mix.name+' · Jump to scene');
     chapterButtons=mix.chapters.map((index,i)=>{
@@ -112,7 +110,7 @@ export function setupLibrary(cue:(n:number,k?:number,b?:number)=>void,onBrowse:(
     strip.replaceChildren(...chapterButtons);
   }
   function updateMix(index:number,phase:number){
-    const mix=mixes[mixSlot]!;
+    const mix=displayed!;
     if(index!==lastIndex){
       lastIndex=index;
       counter.textContent=(index+1)+' / '+mix.starts.length;
@@ -131,13 +129,15 @@ export function setupLibrary(cue:(n:number,k?:number,b?:number)=>void,onBrowse:(
   function clip(key:string,label:string,k:number,title=label){
     const n=folder;
     const el=button(key,label,()=>cue(n,k));
-    el.title=title;
-    const thumb=stills.get(n+'-'+k);
+    el.title=title;el.dataset.slot=String(k);
+    const first=n===show?mixes[k]?.clips?.[0]:undefined;
+    const thumb=first?thumbnail(first.source):stills.get(n+'-'+k);
     if(thumb)el.append(thumb);
+    if(n===show)el.dataset.id=mixId(k);
     tiles.set(k,el);
     return el;
   }
-  function browse(n:number,asTools=false,desktop=false){
+  function browse(n:number,desktop=false){
     folder=n;
     desktopKeys=desktop;
     onBrowse(n);
@@ -148,17 +148,11 @@ export function setupLibrary(cue:(n:number,k?:number,b?:number)=>void,onBrowse:(
     for(const key of ['apps','stage','mix'] as const)selected(pages[key],key===page);
     appButtons.forEach((el,j)=>selected(el,j===n));
     stageButtons.forEach((el,j)=>selected(el,j+firstLive===n));
-    toolView=!!tools[n]&&asTools;
-    goLive.toggleAttribute('data-browsing',n!==Math.max(0,playing)||isTool(slot)!==toolView);
-    get('appBar').hidden=page!=='apps';
+    goLive.toggleAttribute('data-browsing',n!==Math.max(0,playing));
+    get('banks').hidden=page!=='apps';
     get('live').hidden=page!=='stage';
     get('mixSet').hidden=page!=='mix';
-    toggle.hidden=!tools[n];
-    toggle.textContent=toolView?'← Clips':'Tools ⇧';
-    toggle.setAttribute('aria-expanded',String(toolView));
-    toggle.classList.toggle('on',toolView);
-    cues.hidden=toolView;secondary.hidden=!toolView;
-    editions.hidden=page!=='apps'||toolView;
+    editions.hidden=page!=='apps';
     cues.setAttribute('aria-label',page==='mix'?'Theme mixes':page==='stage'?'Stage clips':'16-beat clips');
     // Keep the thumbnail canvases attached during a same-bank retrigger.
     if(n!==rendered){
@@ -168,7 +162,7 @@ export function setupLibrary(cue:(n:number,k?:number,b?:number)=>void,onBrowse:(
     }
     tiles.forEach((el,k)=>selected(el,playing===n&&slot===k));
     if(n===show){
-      showMix(mixSlot);
+      if(!displayed)showMix(mixSlot);
       const interrupted=playing!==show;
       get('mixSet').classList.toggle('standby',interrupted);
       get('mixPrev').disabled=get('mixNext').disabled=interrupted;
@@ -176,39 +170,50 @@ export function setupLibrary(cue:(n:number,k?:number,b?:number)=>void,onBrowse:(
     }
   }
   function renderRow(n:number){
-    secondary.replaceChildren();
     editions.replaceChildren();
     if(n>=firstLive){
       cues.replaceChildren(...liveFiles[n-firstLive]!.map((name,i)=>clip(letters[i]!,name,i)));
       return;
     }
-    const main=labels[n]!.map((name,i)=>clip(letters[i]!,name,i,sets[n]?.[i]?.[0]??name));
+    const titles=n===show?[0,1,2,3,4].map(k=>mixes[k]!.name):labels[n]!;
+    const main=titles.map((name,i)=>clip(letters[i]!,name,i,sets[n]?.[i]?.[0]??name));
     series.forEach(({key,id,label,title,files},i)=>{
-      const b=clip(key,label,special+i,n===show?title:files[n]!);b.id=id;main.push(b);
+      const entry=mixes[special+i]!;
+      const b=clip(key,n===show?entry.name:label,special+i,n===show?(entry.clips?entry.name:title):files[n]!);
+      b.id=id;main.push(b);
     });
     if(n===show){
-      const hour=clip('⇧↵',mixes[fullSet]!.name,fullSet,'After Hours · 120 clips · 10 chapters');
+      const mix=mixes[fullSet]!;
+      const hour=clip('⇧↵',mix.name,fullSet,mix.name+' · '+mix.titles.length+' clips · '+mix.chapters.length+' chapters');
       hour.id='hour';
       main.push(hour);
+      for(const k of mixSlots.values())if(k>fullSet)main.push(clip('',mixes[k]!.name,k));
+    }else{
+      (tools[n]??[]).forEach((name,i)=>main.push(clip('⇧'+letters[i]!,name,5+i)));
+      if(spacingFiles[n-2])main.push(clip('⇧K',n===2?'Kerning':'Roman Type',spacingSlot));
+      editions.append(...afterNames[n]!.map((name,i)=>clip('⇧'+(i+1)%10,name,firstEdition+i)));
     }
     cues.replaceChildren(...main);
-    if(n===show)return;
-    editions.append(...afterNames[n]!.map((name,i)=>clip('⇧'+(i+1)%10,name,firstEdition+i)));
-    const more=(tools[n]??[]).map((name,i)=>clip('⇧'+letters[i]!,name,5+i));
-    if(spacingFiles[n-2])more.push(clip('⇧K',n===2?'Kerning':'Roman Type',spacingSlot));
-    secondary.append(...more);
   }
-  function follow(n=playing,k=slot){
+  function follow(n=playing,k=slot,mix?:Mix){
     playing=n;slot=k;
-    if(n===show)showMix(k);
-    browse(Math.max(0,n),isTool(k),n<0);
+    if(n===show&&mix)showMix(k,mix);
+    browse(Math.max(0,n),n<0);
+    if(n===show)tiles.get(k)?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  function refreshMixes(selected?:number){
+    if(playing!==show)showMix(selected??(mixes[mixSlot]?mixSlot:0));
+    if(rendered===show)rendered=-1;
+    if(folder===show){
+      browse(show);
+      tiles.get(selected??mixSlot)?.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
   }
   pages.apps.onclick=()=>browse(appFolder);
   pages.stage.onclick=()=>browse(stageFolder);
   pages.mix.onclick=()=>browse(show);
-  toggle.onclick=()=>browse(folder,!toolView);
   goLive.onclick=()=>follow();
   // Preserve the desktop and stage shortcuts for the cross-app mixes.
   const seriesFolder=()=>folder>=firstLive||desktopKeys?show:folder;
-  return {follow,selectEdition,updateMix,seriesFolder,get folder(){return folder}};
+  return {follow,selectEdition,updateMix,seriesFolder,refreshMixes,get mixSlot(){return mixSlot},get folder(){return folder}};
 }

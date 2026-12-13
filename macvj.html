@@ -45,10 +45,7 @@
         <button id="mixPage" title="Browse mixes · Enter plays Spring Studio"><svg viewBox="0 0 20 20"><path d="M2 5h15M2 10h8m-8 5h6m5-6 5 3.5-5 3.5Z"/></svg>Mix <kbd>↵</kbd></button>
       </nav>
       <div id="browser">
-        <div id="appBar">
-          <nav id="banks" aria-label="Apps"></nav>
-          <button id="toolsToggle" hidden aria-controls="tools" aria-expanded="false">Tools</button>
-        </div>
+        <nav id="banks" aria-label="Apps"></nav>
         <nav id="live" aria-label="Stage" hidden>
           <div id="liveBanks"></div>
           <select id="stageCredit" aria-label="On-screen artist" title="Credit on Turntables, Bloom and Sake" hidden></select>
@@ -68,7 +65,6 @@
         </div>
         <div id="clips">
           <div class="bin" id="cues" aria-label="Files"></div>
-          <div class="bin" id="tools" aria-label="Tools" hidden></div>
         </div>
         <div class="bin" id="editions" aria-label="64-beat clips" hidden></div>
         <div id="mixSet" hidden>
@@ -79,6 +75,10 @@
             <button id="returnSet" title="Resume last mix · Shift+Space" hidden><kbd>⇧␣</kbd> Resume <span id="bookmark"></span></button>
           </div>
           <nav id="chapters" aria-label="Jump to scene"></nav>
+          <div id="mixActions">
+            <button id="editMix" title="Edit any mix without changing Program">Edit…</button>
+            <button id="newMix">+ New Mix</button>
+          </div>
         </div>
       </div>
     </div>
@@ -111,6 +111,42 @@
     <div id="message" role="status" hidden></div>
   </section>
   <button id="reveal" hidden>Controls <kbd>H</kbd></button>
+  <dialog id="mixEditor" aria-labelledby="mixHeading">
+    <div class="mixTop">
+      <strong id="mixHeading">Mix editor</strong>
+      <select id="mixChoice" aria-label="Mix to edit"></select>
+      <button id="copyMix">Duplicate</button>
+      <button id="restoreMix">Reset</button>
+      <button id="deleteMix" hidden>Delete…</button>
+    </div>
+    <div class="mixPanes">
+      <section aria-label="Available clips">
+        <div class="mixBar">
+          <input id="mixSearch" type="search" aria-label="Search clips" placeholder="Search clips" autocomplete="off">
+          <select id="mixGroup" aria-label="Filter clips"><option value="">All sources</option></select>
+        </div>
+        <div class="mixLegend"><strong>Clips</strong><span id="mixFound"></span></div>
+        <div id="mixSources"></div>
+      </section>
+      <section aria-label="Running order">
+        <div class="mixBar">
+          <input id="mixTitle" aria-label="Mix name" placeholder="Mix name" maxlength="80" autocomplete="off">
+          <span id="mixLength"></span>
+        </div>
+        <div class="mixLegend"><strong id="mixCount">Sequence</strong><span>Beats</span></div>
+        <ol id="mixOrder"></ol>
+        <div id="mixEmpty">Choose a clip on the left to start.</div>
+      </section>
+    </div>
+    <div class="mixFooter">
+      <span id="mixPath">mixes.json</span>
+      <button id="chooseMixRepo" hidden>Choose folder…</button>
+      <button id="reloadMix" hidden>Reload file</button>
+      <span id="mixError" role="alert"></span>
+      <button id="cancelMix">Cancel</button>
+      <button id="saveMix" class="on">Save Mix</button>
+    </div>
+  </dialog>
   <dialog id="showEditor" aria-labelledby="showTitle">
     <form id="showForm">
       <strong id="showTitle">Stage · Logo &amp; Lineup</strong>

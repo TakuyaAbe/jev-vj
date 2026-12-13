@@ -14,7 +14,7 @@ export const fireflyFiles=[
 const prompts=[
   '桃の花を吹きガラスでつくって。透明な花びら、虹色の反射、黒い背景。',
   '江戸の町と富士山の多色木版画。空に大きな空飛ぶ円盤を一枚。',
-  '締切前なので猫の手を借りたい。手は多め。へにゃっとした線の落書き。',
+  '鉛筆を持った猫。白い紙に、やわらかい線で描いた落書き。',
   '「春」の一文字。鏡面のクローム、映り込む夕焼け、溶けた金属。',
   '地下鉄の終点は深海。光る水母の群れ、消失点、シネマスコープ。',
   'OKACHI DOMINO CLUB　桜餅と菱餅が宇宙を漂うピザの惑星。レコード広告。',
@@ -210,7 +210,7 @@ export function drawFireflyFile(c:C,i:number,b:number,a:RenderInput):void {
       c.beginPath();c.roundRect(px(j)-3,py(j)-3,tw+6,th+6,13);c.stroke();
       box(c,px(j)+tw-126,py(j)+th-54,110,39,'#141415ed',21);
       label(c,'✓   Select',px(j)+tw-71,py(j)+th-34,13,white,500,'center');
-      const top=py(j)+(i===2?57:13);
+      const top=py(j)+13;
       box(c,px(j)+tw-106,top,91,36,'#171719de',18);
       label(c,'♡　↓　⋯',px(j)+tw-60,top+18,17,white,700,'center');
     }

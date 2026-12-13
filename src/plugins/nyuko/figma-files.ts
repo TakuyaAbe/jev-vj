@@ -21,7 +21,7 @@ const files:FigFile[]=[
   {title:'NEEDLE',pages:['Now playing','Album','Icons'],layers:['Phone / 01','Album cover','Record','Label','Track title','Time','Seek bar','Controls','Volume','Status bar'],size:[332,666],swatch:'C8FB31'},
   {title:'夜間鉄道',pages:['Route planner','Last train','Stations'],layers:['Map','Peach line','弥生駅','上巳駅','山の手線','雛見線','白酒駅','桃源駅','Current location','Arrival time'],size:[974,638],swatch:'ED2B31'},
   {title:'山荘 弥生',pages:['Reservations','Rooms','Journal'],layers:['Desktop','Hero image','Morning mist','Peach branch','Availability','Date','Adults','Children','Nights','Book now'],size:[948,640],swatch:'89442A'},
-  {title:'押すな',pages:['States','Specs','Colors'],layers:['Button','State = Default','Text','Fill','State = Pressed','Text','Fill','State = Disabled','Text','Fill'],size:[918,600],swatch:'FD4928'},
+  {title:'Button Kit',pages:['States','Specs','Colors'],layers:['Button','State = Default','Knob','Fill','State = Pressed','Knob','Fill','State = Disabled','Knob','Fill'],size:[918,600],swatch:'FD4928'},
   {title:'御殿飾り',pages:['Instances','Costumes','Props'],layers:['Display','女雛 / Main','Red felt','内裏雛','三人官女','五人囃子','随身','仕丁','Gold screen','菱餅'],size:[926,654],swatch:'F43135'},
   {title:'OKACHI DOMINO',pages:['Order','Confirmation','Store locator'],layers:['Web / Order','菱餅ピザ','Cheese','桜餅','菱餅','Quantity','Minus','Plus','Checkout','Order button','Receipt'],size:[972,648],swatch:'F83628'},
   {title:'席替え',pages:['Seat map','Guests','Invitation'],layers:['Desktop','Shuffle','Seat number','Name tag','Tier 01','Tier 02','Tier 03','Tier 04','Tier 05','Stage'],size:[962,660],swatch:'EE542E'},
@@ -143,7 +143,7 @@ function network(c:C,b:number,a:RenderInput) {
   box(c,0,555,974,83,'#ffdc39');
   const mins=Math.round(88+drag*215);
   label(c,'23:58　弥生　→　'+String((23+floor(mins/60))%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0')+'　桃源',24,597,28,ink,800);
-  box(c,729,569,224,55,ink,8);label(c,b<8?'終電を延ばす':'始発になりました',841,596,21,paper,700,'center');
+  box(c,729,569,224,55,ink,8);label(c,'経路を保存',841,596,21,paper,700,'center');
   c.restore();
 }
 
@@ -213,8 +213,7 @@ function buttons(c:C,b:number,a:RenderInput){
     const on=p>.5&&!last;
     const color=last?'#e9ff61':on?'#33333a':(col+row)%2?'#ef5b27':'#b39aff';
     box(c,-106,-52,212,104,color,52);
-    if(last)label(c,'押すな',0,0,37,ink,850,'center');
-    else imprint(c,on?'済':'押', '900 82px '+gothic,-34,-34,68,68,on?'#817d84':ink);
+    dot(c,last?-54:-54+108*p,0,40,on?'#817d84':ink);
     c.restore();
   }
   const frac=b%1,run=1-step(frac,0,.84);

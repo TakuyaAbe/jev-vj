@@ -9,7 +9,8 @@ type Device={id:string; label:string};
 export type Sink='waiting'|'ready'|'off'|'error';
 declare global {
   interface Window {
-    webkit?:{messageHandlers?:{audioInput?:Bridge; cameraInput?:Bridge; syphon?:Bridge; fullscreen?:Bridge}};
+    webkit?:{messageHandlers?:{audioInput?:Bridge; cameraInput?:Bridge; syphon?:Bridge; fullscreen?:Bridge;
+      mixStore?:{postMessage(request:Record<string,string>):Promise<string>}}};
     macvjInput:(type:string,value:unknown)=>void;
     macvjSink:(s:Sink)=>void;
     macvjTick?:()=>void;

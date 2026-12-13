@@ -1,0 +1,187 @@
+{
+  "version": 1,
+  "mixes": [
+    {
+      "id": "preset-2",
+      "name": "Press Night",
+      "clips": [
+        {
+          "source": "reel:2:0",
+          "beats": 16
+        },
+        {
+          "source": "reel:2:1",
+          "beats": 16
+        },
+        {
+          "source": "reel:2:2",
+          "beats": 16
+        },
+        {
+          "source": "reel:2:3",
+          "beats": 16
+        },
+        {
+          "source": "reel:2:4",
+          "beats": 16
+        },
+        {
+          "source": "reel:2:5",
+          "beats": 16
+        },
+        {
+          "source": "reel:2:6",
+          "beats": 12
+        },
+        {
+          "source": "reel:2:8",
+          "beats": 4
+        }
+      ]
+    },
+    {
+      "id": "user-6b4e520f-5bb6-43d1-9a89-26fd95bcb0b9",
+      "name": "okiniiri",
+      "clips": [
+        {
+          "source": "app:1:4",
+          "beats": 16
+        },
+        {
+          "source": "app:2:0",
+          "beats": 16
+        },
+        {
+          "source": "app:5:4",
+          "beats": 16
+        },
+        {
+          "source": "app:8:1",
+          "beats": 16
+        },
+        {
+          "source": "app:8:10",
+          "beats": 16
+        },
+        {
+          "source": "app:7:20",
+          "beats": 64
+        },
+        {
+          "source": "app:7:23",
+          "beats": 64
+        },
+        {
+          "source": "stage:2:3",
+          "beats": 64
+        },
+        {
+          "source": "stage:4:4",
+          "beats": 64
+        },
+        {
+          "source": "app:5:1",
+          "beats": 16
+        },
+        {
+          "source": "app:8:3",
+          "beats": 16
+        },
+        {
+          "source": "app:3:10",
+          "beats": 16
+        },
+        {
+          "source": "app:11:11",
+          "beats": 16
+        },
+        {
+          "source": "app:1:6",
+          "beats": 16
+        },
+        {
+          "source": "app:2:7",
+          "beats": 16
+        },
+        {
+          "source": "app:6:18",
+          "beats": 64
+        }
+      ]
+    },
+    {
+      "id": "user-6378c482-2ad6-47ca-899c-6ffdb4dd08c3",
+      "name": "okiniiri · Sometimes",
+      "clips": [
+        {
+          "source": "app:1:6",
+          "beats": 16
+        },
+        {
+          "source": "app:1:4",
+          "beats": 16
+        },
+        {
+          "source": "stage:2:3",
+          "beats": 32
+        },
+        {
+          "source": "app:2:0",
+          "beats": 16
+        },
+        {
+          "source": "app:5:4",
+          "beats": 16
+        },
+        {
+          "source": "app:2:7",
+          "beats": 16
+        },
+        {
+          "source": "app:7:20",
+          "beats": 32
+        },
+        {
+          "source": "app:6:18",
+          "beats": 32
+        },
+        {
+          "source": "app:11:11",
+          "beats": 16
+        },
+        {
+          "source": "app:3:10",
+          "beats": 16
+        },
+        {
+          "source": "app:8:1",
+          "beats": 8
+        },
+        {
+          "source": "app:8:3",
+          "beats": 16
+        },
+        {
+          "source": "app:8:10",
+          "beats": 16
+        },
+        {
+          "source": "app:7:23",
+          "beats": 40
+        },
+        {
+          "source": "stage:4:4",
+          "beats": 32
+        },
+        {
+          "source": "app:1:6",
+          "beats": 16
+        },
+        {
+          "source": "app:5:1",
+          "beats": 16
+        }
+      ]
+    }
+  ]
+}
